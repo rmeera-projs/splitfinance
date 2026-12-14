@@ -39,7 +39,8 @@ start; Railway is usage-based after that (no fixed monthly minimum).
      *newer* Postgres major than itself, so if Railway's database is newer
      than 16 the pre-migration backup fails - and the script deliberately
      refuses to migrate without one, which fails the deploy. Match the
-     client version in `server/Dockerfile` to your database if so.
+     client version in `server/Dockerfile` to your database if so, and
+     check the image's pinned Alpine release still packages it.
 3. In **Variables**, add:
    | Variable | Value |
    |---|---|
