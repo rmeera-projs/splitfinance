@@ -173,3 +173,13 @@ review once the app was live on a real domain:
   churn only: Dependabot *security* updates are triggered by advisories, not
   the schedule, and the Dockerfiles use `npm ci` so the tree running in
   production is the tree that was audited.
+- **HTTPS certificates are checked weekly, not assumed** - Caddy renews them
+  by itself with about 30 days left, which is reliable right up until the
+  day it quietly isn't (an expired ZeroSSL key, a DNS change, port 80
+  closed). The same `security.yml` runs a `certificates` job on its Monday
+  schedule that fails if either hostname is inside 14 days of expiry, or if
+  curl won't trust the certificate at all (wrong hostname, broken chain).
+  Under 14 days means renewal has been failing for about two weeks, which
+  still leaves one to fix it before visitors see a warning. It runs on the
+  schedule and on manual runs only, never on a push: it checks production,
+  not the commit, and would otherwise turn unrelated pull requests red.

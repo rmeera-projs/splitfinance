@@ -3,6 +3,12 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] Weekly HTTPS certificate check - a `certificates` job in
+  `security.yml` fails the Monday run if either hostname's certificate is
+  inside 14 days of expiry or isn't trusted. Caddy renews at about 30 days
+  left, so this only ever fires when renewal has been failing for a couple
+  of weeks; a healthy week sends nothing. It retries the handshake before
+  reporting, so a network blip doesn't send a false alarm
 - [x] Try the demo - a "Try the demo" button on the login/signup pages
   (`POST /api/auth/demo`) creates a fresh, isolated sandbox account on the
   spot and logs the visitor straight in: its own two co-members, a seeded

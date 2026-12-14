@@ -68,3 +68,62 @@ jobs:
         working-directory: ${{ matrix.project }}
         continue-on-error: true
         run: npm audit signatures
+
+  # The live site's HTTPS certificates. Caddy renews them on its own with
+  # about 30 days left, so a certificate inside 14 days means renewal has
+  # been failing quietly for a couple of weeks (an expired ZeroSSL key, a
+  # DNS change, ports 80/443 closed) - worth hearing about while there is
+  # still time, and before visitors see a browser warning.
+  #
+  # Schedule and manual runs only. This checks production, not the code in
+  # a commit, so on a push or pull request it would turn unrelated changes
+  # red. It is silent on a healthy week: GitHub emails only when a
+  # scheduled run fails.
+  certificates:
+    name: TLS certificates
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check expiry and trust
+        env:
+          HOSTS: splitfinance.org api.splitfinance.org
+          MIN_DAYS: 14
+        run: |
+          status=0
+          for host in $HOSTS; do
+            # A handshake occasionally comes back empty on a network blip,
+            # and a false alarm is exactly the email this job should never
+            # send - so retry before believing it.
+            cert=""
+            for attempt in 1 2 3; do
+              cert=$(echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null | openssl x509 2>/dev/null || true)
+              [ -n "$cert" ] && break
+              sleep 15
+            done
+            if [ -z "$cert" ]; then
+              echo "::error::Could not fetch $host's certificate in 3 attempts"
+              status=1
+              continue
+            fi
+
+            expiry=$(echo "$cert" | openssl x509 -noout -enddate | cut -d= -f2)
+            days=$(( ($(date -d "$expiry" +%s) - $(date +%s)) / 86400 ))
+            echo "$host expires $expiry ($days days left)"
+            if [ "$days" -lt 0 ]; then
+              echo "::error::$host certificate has EXPIRED - visitors are seeing a browser warning"
+              status=1
+            elif [ "$days" -lt "$MIN_DAYS" ]; then
+              echo "::error::$host certificate expires in $days days - Caddy should have renewed it at around 30, so renewal is failing"
+              status=1
+            fi
+
+            # Expiry is only one way a certificate goes bad. curl also
+            # rejects a wrong hostname or an untrusted chain.
+            # --retry covers timeouts only; a certificate error is never retried.
+            if ! curl -sS -o /dev/null --max-time 20 --retry 2 "https://$host/"; then
+              echo "::error::$host certificate is not trusted (see curl's error above)"
+              status=1
+            fi
+          done
+          exit $status

@@ -194,6 +194,8 @@ Full detail, including the reasoning behind each one, is in
   key
 - `npm audit` on every change and weekly on a schedule, plus Dependabot
   upgrade PRs that run the full test suite before anyone merges them
+- A weekly check that fails if the live HTTPS certificates are inside 14
+  days of expiry, so a silently failing auto-renewal gets noticed early
 
 ## 🚀 Getting Started
 
