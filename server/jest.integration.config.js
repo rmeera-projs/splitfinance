@@ -18,4 +18,18 @@ module.exports = {
   // and these run serially against one shared schema.
   testTimeout: 30000,
   maxWorkers: 1,
+
+  // Same measurement as the unit suite (see jest.config.js), reported
+  // separately: what the real-database tests reach is a different question
+  // from what the mocked ones do.
+  collectCoverageFrom: ["src/**/*.js", "!src/**/*.test.js"],
+  coverageReporters: ["text-summary", "json-summary", "html"],
+  coverageDirectory: "coverage/integration",
+  // A floor about 3 points under where it stood when added (63.5 / 60.1 /
+  // 28.9 / 55.1) - see the note in jest.config.js. Low by design: edge cases
+  // belong to the unit suite, so this only guards against a flow losing its
+  // real-database test.
+  coverageThreshold: {
+    global: { lines: 60, statements: 57, branches: 25, functions: 52 },
+  },
 };

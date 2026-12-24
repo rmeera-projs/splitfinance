@@ -299,17 +299,21 @@ the flows a user actually performs. What each layer catches (with examples) and
 full setup instructions for integration/e2e are in
 [docs/TESTING.md](docs/TESTING.md).
 
-| Layer | Count | What's real |
-|---|---|---|
-| Unit | 552 (322 backend, 230 frontend) | the Express app, React components |
-| Integration | 81 | Postgres, Prisma, migrations, the whole request path |
-| End-to-end | 20 | everything — real browser, real API, real database |
+| Layer | Count | What's real | Line coverage |
+|---|---|---|---|
+| Unit | 552 (322 backend, 230 frontend) | the Express app, React components | 89.8% backend, 90.0% frontend |
+| Integration | 81 | Postgres, Prisma, migrations, the whole request path | 63.5% |
+| End-to-end | 20 | everything — real browser, real API, real database | — |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
 cd server && npm test        # 322 (Jest + Supertest, Prisma mocked)
 cd client && npm test        # 230 (Vitest + React Testing Library)
+npm run test:coverage        # either project, with a coverage report
 ```
+
+Every CI run posts current coverage to its summary page; see
+[Coverage](docs/TESTING.md#coverage) for what the numbers do and don't mean.
 
 ## 💵 Money
 

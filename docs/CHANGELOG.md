@@ -3,6 +3,14 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] Test coverage reporting - every CI run posts line, branch and function
+  coverage for the backend unit, backend integration and frontend suites to
+  its summary page, with the files that have the most uncovered lines, and
+  attaches the full HTML report. Each suite is measured over all of `src/`,
+  so an untested module counts as 0% instead of disappearing from the total.
+  Each suite also has a floor about 3 points under where it stood, so CI
+  fails on a large drop (say, a new module with no tests) without failing
+  ordinary changes - see [Coverage](TESTING.md#coverage)
 - [x] Weekly HTTPS certificate check - a `certificates` job in
   `security.yml` fails the Monday run if either hostname's certificate is
   inside 14 days of expiry or isn't trusted. Caddy renews at about 30 days

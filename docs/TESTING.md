@@ -19,6 +19,54 @@ cd server && npm test        # 322 (Jest + Supertest, Prisma mocked)
 cd client && npm test        # 230 (Vitest + React Testing Library)
 ```
 
+### Coverage
+
+| Suite | Lines | Branches | Functions |
+|---|---|---|---|
+| Backend unit | 89.8% | 83.7% | 87.9% |
+| Frontend | 90.0% | 82.8% | 88.0% |
+| Backend integration | 63.5% | 28.9% | 55.1% |
+
+*As of December 2026.* Every CI run posts the current numbers to its summary
+page, with the five files that have the most uncovered lines. The full HTML
+report (line by line, which branch was never taken) is attached to the run as
+a `coverage-*` artifact for 14 days.
+
+```bash
+cd server && npm run test:coverage               # report in server/coverage/unit/
+cd server && npm run test:integration:coverage   # server/coverage/integration/ (needs the database)
+cd client && npm run test:coverage               # client/coverage/
+```
+
+Each suite is measured over **all** of `src/`, not only the files some test
+happens to import, so a module with no tests counts as 0% rather than quietly
+dropping out of the total. The integration figure is low by design, not a gap
+to close: those tests walk real flows end to end, and the edge cases (every
+validation branch, every error path) belong to the unit suite. Nothing is
+combined into a single number. "What the mocked tests reach" and "what the
+real-database tests reach" are different questions.
+
+Each suite has a **floor**, about 3 points under where it stood when coverage
+was added, and CI fails below it:
+
+| Suite | Lines | Statements | Branches | Functions | Set in |
+|---|---|---|---|---|---|
+| Backend unit | 86 | 86 | 80 | 84 | `server/jest.config.js` |
+| Frontend | 87 | 85 | 79 | 85 | `client/vite.config.js` |
+| Backend integration | 60 | 57 | 25 | 52 | `server/jest.integration.config.js` |
+
+It's a floor, not a target. The gap is there so that deleting well-tested
+code, or a refactor that shifts a few lines around, doesn't turn a good change
+red; what it catches is a large drop, like a new module landing with no tests
+at all. Chasing a higher number for its own sake rewards tests written to move
+it rather than to catch a bug. Raise a floor when coverage has genuinely
+improved; lowering one to make a run pass should say why in the commit.
+
+The floors apply only to `npm run test:coverage`. A plain `npm test` never
+checks them, so a local run is never failed by a percentage. End-to-end tests
+have no coverage figure: they drive the built app in a real browser, outside
+anything that could measure it.
+
 **Integration** (`server/tests/integration/`) runs the real app against a
 real PostgreSQL, with nothing about the data layer mocked. That's what
 catches the class of bug the unit suite can't see by construction: wrong

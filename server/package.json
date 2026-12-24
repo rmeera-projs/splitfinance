@@ -10,7 +10,9 @@
     "test": "jest",
     "test:integration": "jest --config jest.integration.config.js",
     "test:integration:setup": "prisma migrate deploy",
-    "lint": "eslint src --max-warnings 0"
+    "lint": "eslint src --max-warnings 0",
+    "test:coverage": "jest --coverage",
+    "test:integration:coverage": "jest --config jest.integration.config.js --coverage"
   },
   "dependencies": {
     "@prisma/client": "^5.19.0",

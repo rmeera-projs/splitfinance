@@ -11,6 +11,9 @@ e2e/.cache/
 .env
 .env.local
 dist/
+# Test coverage reports (npm run test:coverage) - generated locally, and
+# uploaded from CI as a downloadable artifact instead.
+coverage/
 build/
 *.log
 .DS_Store

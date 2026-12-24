@@ -41,9 +41,26 @@ jobs:
         working-directory: server
         run: npm run lint
 
+      # With coverage: the same suite as `npm test`, plus a report, and it
+      # also fails if coverage drops below the floor set in each config
+      # (about 3 points under where it stood) - see the Coverage section of
+      # docs/TESTING.md. The integration and frontend jobs do the same.
       - name: Run tests
         working-directory: server
-        run: npm test
+        run: npm run test:coverage
+
+      # Still runs when a test failed, so a red run still shows its numbers.
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/coverage-summary.js "Backend unit coverage" server/coverage/unit/coverage-summary.json
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-backend-unit
+          path: server/coverage/unit/
+          retention-days: 14
+          if-no-files-found: ignore
 
   # The real-database layer: same Express app, no Prisma mock, migrations
   # applied to a throwaway Postgres service container. Separate from the
@@ -96,7 +113,19 @@ jobs:
 
       - name: Run integration tests
         working-directory: server
-        run: npm run test:integration
+        run: npm run test:integration:coverage
+
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/coverage-summary.js "Backend integration coverage" server/coverage/integration/coverage-summary.json
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-backend-integration
+          path: server/coverage/integration/
+          retention-days: 14
+          if-no-files-found: ignore
 
   frontend:
     name: Frontend lint, tests, build
@@ -120,7 +149,19 @@ jobs:
 
       - name: Run tests
         working-directory: client
-        run: npm test
+        run: npm run test:coverage
+
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/coverage-summary.js "Frontend coverage" client/coverage/coverage-summary.json
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-frontend
+          path: client/coverage/
+          retention-days: 14
+          if-no-files-found: ignore
 
       # Not deployed anywhere - just a smoke check that the production
       # build (what client/Dockerfile.prod and the AWS deploy both run)
