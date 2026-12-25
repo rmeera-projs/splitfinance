@@ -90,6 +90,10 @@ matching section below.
   Instagram, anything installed), or copy it and use the WhatsApp, Messages,
   Telegram or email shortcuts. They sign up and land straight back on the
   invite. Links last 7 days, admit up to 20 people, and can be turned off
+- **Friends** — tap someone's name in a group to send a friend request, or
+  send your friend link to someone you don't share a group with. Nobody is
+  anyone's friend until they accept. Friends are offered as one click when
+  you make a group or add members, so you stop retyping usernames
 - **Expenses** — log, edit, or delete expenses (editor-only), with 3 ways to split
   a bill: equally, by percentage, or by exact amount, and a "Split between"
   checkbox list to include/exclude specific members regardless of split type
@@ -195,6 +199,9 @@ Full detail, including the reasoning behind each one, is in
 - Invite links are stored only as a hash, travel in request bodies rather
   than logged URLs, and enforce their 20-person cap with a conditional update
   that two simultaneous joins can't both get past
+- Friend requests can only be sent to someone you already share a group
+  with (or through their own link), so the sequential user ids can't be used
+  to request, and so enumerate, every account
 - Structured security event logging that escalates to a warning on repeated
   events, shipped to CloudWatch
 - Secrets are fetched from AWS SSM Parameter Store at boot, never baked into
@@ -301,7 +308,7 @@ use it.
 
 ## 🧪 Testing
 
-739 tests across three layers - a fast mocked layer for logic, a real-database
+823 tests across three layers - a fast mocked layer for logic, a real-database
 layer for everything mocks structurally can't prove, and a browser layer for
 the flows a user actually performs. What each layer catches (with examples) and
 full setup instructions for integration/e2e are in
@@ -309,14 +316,14 @@ full setup instructions for integration/e2e are in
 
 | Layer | Count | What's real | Line coverage |
 |---|---|---|---|
-| Unit | 622 (351 backend, 271 frontend) | the Express app, React components | 90.6% backend, 90.4% frontend |
-| Integration | 95 | Postgres, Prisma, migrations, the whole request path | 67.3% |
-| End-to-end | 22 | everything — real browser, real API, real database | — |
+| Unit | 683 (381 backend, 302 frontend) | the Express app, React components | 91.3% backend, 91.3% frontend |
+| Integration | 116 | Postgres, Prisma, migrations, the whole request path | 70.3% |
+| End-to-end | 24 | everything — real browser, real API, real database | — |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
-cd server && npm test        # 351 (Jest + Supertest, Prisma mocked)
-cd client && npm test        # 271 (Vitest + React Testing Library)
+cd server && npm test        # 381 (Jest + Supertest, Prisma mocked)
+cd client && npm test        # 302 (Vitest + React Testing Library)
 npm run test:coverage        # either project, with a coverage report
 ```
 

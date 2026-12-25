@@ -4,10 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import NavBar from "./NavBar";
 import { useAuth } from "../context/AuthContext";
+import api from "../api/client";
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: vi.fn(),
 }));
+vi.mock("../api/client", () => ({ default: { get: vi.fn() } }));
 
 function renderNavBar() {
   return render(
@@ -19,6 +21,7 @@ function renderNavBar() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  api.get.mockResolvedValue({ data: { friends: [], incoming: [], outgoing: [] } });
 });
 
 describe("NavBar", () => {
@@ -85,3 +88,31 @@ describe("NavBar", () => {
     expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 });
+
+describe("NavBar - Friends link", () => {
+  test("counts the friend requests waiting on you", async () => {
+    useAuth.mockReturnValue({ user: { name: "Alice" }, logout: vi.fn() });
+    api.get.mockResolvedValue({
+      data: { friends: [], outgoing: [], incoming: [{ friendshipId: 1, user: { id: 2, name: "Bob", username: "b" } }] },
+    });
+    renderNavBar();
+
+    expect(screen.getByRole("link", { name: /Friends/ })).toHaveAttribute("href", "/friends");
+    expect(await screen.findByLabelText("1 friend request")).toHaveTextContent("1");
+  });
+
+  test("no badge when nothing is waiting", async () => {
+    useAuth.mockReturnValue({ user: { name: "Alice" }, logout: vi.fn() });
+    renderNavBar();
+    await screen.findByRole("link", { name: "Friends" });
+    expect(screen.queryByLabelText(/friend request/)).not.toBeInTheDocument();
+  });
+
+  test("a demo account has no Friends link, and nothing is fetched", () => {
+    useAuth.mockReturnValue({ user: { name: "Demo User", isDemo: true }, logout: vi.fn() });
+    renderNavBar();
+    expect(screen.queryByRole("link", { name: /Friends/ })).not.toBeInTheDocument();
+    expect(api.get).not.toHaveBeenCalled();
+  });
+});
+

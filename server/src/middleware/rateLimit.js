@@ -134,4 +134,17 @@ const inviteRateLimit = rateLimit({
   handler: limitHandler("invite"),
 });
 
-module.exports = { authRateLimit, aiRateLimit, assistantRateLimit, inviteRateLimit };
+// Sending friend requests and making or opening friend links. A request is
+// something another person has to look at, so this is what keeps one
+// address from flooding people with them. Same numbers as the invite links.
+const friendRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.FRIEND_RATE_LIMIT_MAX) || 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
+  message: { error: "Too many friend requests - please try again later." },
+  handler: limitHandler("friend"),
+});
+
+module.exports = { authRateLimit, aiRateLimit, assistantRateLimit, inviteRateLimit, friendRateLimit };

@@ -47,6 +47,9 @@ model User {
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
   invitesCreated          GroupInvite[]            @relation("InviteCreator")
+  friendshipsAsA          Friendship[]             @relation("FriendshipUserA")
+  friendshipsAsB          Friendship[]             @relation("FriendshipUserB")
+  friendLinks             FriendLink[]
 
   @@map("users")
 }
@@ -196,4 +199,49 @@ model GroupInvite {
 
   @@index([groupId])
   @@map("group_invites")
+}
+
+// One row per pair of people, whether they're friends yet or one has only
+// asked (see controllers/friendController.js). A pending request is a row
+// with acceptedAt still null; declining, cancelling and unfriending all
+// delete the row, so either person can ask again later.
+//
+// The pair is stored smaller id first, so "A asked B" and "B asked A" are
+// the same row and the unique constraint below can stop a duplicate. The
+// migration adds CHECK constraints Prisma can't express: userAId < userBId,
+// and requestedBy is one of the two.
+//
+// Both relations cascade, so deleting a user (the demo cleanup does) can't
+// be blocked by a friendship row.
+model Friendship {
+  id          Int       @id @default(autoincrement())
+  userAId     Int       @map("user_a_id")
+  userBId     Int       @map("user_b_id")
+  requestedBy Int       @map("requested_by")
+  acceptedAt  DateTime? @map("accepted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  userA User @relation("FriendshipUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB User @relation("FriendshipUserB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@map("friendships")
+}
+
+// A personal "add me as a friend" link. Same token handling as GroupInvite
+// (only a hash is kept - see utils/linkTokens.js). No use cap: opening one
+// only sends its owner a request, which they still have to accept.
+model FriendLink {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("friend_links")
 }

@@ -140,3 +140,18 @@ describe("LoginPage with ?next=", () => {
     expect(screen.queryByRole("button", { name: /try the demo/i })).not.toBeInTheDocument();
   });
 });
+
+test("arriving from a friend link says so, and still hides the demo", () => {
+  useAuth.mockReturnValue({ login: vi.fn(), demoLogin: vi.fn() });
+  render(
+    <MemoryRouter initialEntries={["/login?next=%2Ffriend%2Fabc"]}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  expect(screen.getByText("Log in to send your friend request.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /try the demo/i })).not.toBeInTheDocument();
+});
+

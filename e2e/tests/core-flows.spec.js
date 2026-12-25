@@ -507,3 +507,84 @@ test("a turned-off invite link tells the visitor so", async ({ page, browser }) 
 
   await visitorContext.close();
 });
+
+// Friends are contacts, not money: the point is never typing a username twice.
+// What only a real browser proves is the whole loop across two sessions - a
+// request from a group's member list, accepted by the other person, and then
+// the friend offered as one click when making the next group.
+test("a group member becomes a friend once they accept, then is one click to add", async ({ page, browser }) => {
+  const other = uniqueUser("pal");
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+  await signUp(otherPage, other);
+
+  await signUp(page, uniqueUser("host"));
+  await createGroup(page, `Friends ${Date.now()}`, [other.username]);
+
+  await page.getByRole("button", { name: new RegExp(`@${other.username}`) }).click();
+  await page.getByRole("button", { name: "Add friend" }).click();
+  await expect(page.getByText("Friend request sent")).toBeVisible();
+
+  // Nothing is mutual until they say so.
+  await otherPage.goto("/friends");
+  await expect(otherPage.getByLabel("1 friend request")).toBeVisible();
+  await otherPage.getByRole("button", { name: "Accept" }).click();
+  await expect(otherPage.getByText("No friends yet")).toHaveCount(0);
+
+  // A new group, with the friend picked rather than typed.
+  await page.goto("/");
+  const groupName = `Picked ${Date.now()}`;
+  await page.getByPlaceholder("New group name").fill(groupName);
+  await page.getByRole("button", { name: `+ ${other.name}` }).click();
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("link", { name: new RegExp(groupName) }).click();
+  await page.waitForURL(/\/groups\/\d+/);
+  await expect(page.getByRole("button", { name: new RegExp(`@${other.username}`) })).toBeVisible();
+
+  // And into an existing group from its page.
+  await page.goto("/");
+  await createGroup(page, `Solo ${Date.now()}`);
+  await page.getByRole("button", { name: `+ ${other.name}` }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`@${other.username}`) })).toBeVisible();
+
+  await otherContext.close();
+});
+
+// A friend link is for someone you share no group with - and has no account
+// yet. Opening it signed out, signing up, and coming back still only sends a
+// request: the link's owner accepts before anyone is a friend.
+test("a friend link sends a request the owner still has to accept", async ({ page, browser }) => {
+  const host = await signUp(page, uniqueUser("owner"));
+  await page.goto("/friends");
+  await page.getByRole("button", { name: "Create link" }).click();
+  const url = await page.getByLabel("Friend link").inputValue();
+  expect(url).toMatch(/\/friend\/[A-Za-z0-9_-]{43}$/);
+  const friendPath = new URL(url).pathname;
+
+  const visitorContext = await browser.newContext();
+  const visitorPage = await visitorContext.newPage();
+  const visitor = uniqueUser("visitor");
+
+  await visitorPage.goto(friendPath);
+  await expect(visitorPage.getByRole("heading", { name: `Add ${host.name} as a friend` })).toBeVisible();
+  await visitorPage.getByRole("link", { name: `Sign up to add ${host.name}` }).click();
+
+  await expect(visitorPage.getByText("Create a free account to send your friend request.")).toBeVisible();
+  await visitorPage.getByPlaceholder("Name", { exact: true }).fill(visitor.name);
+  await visitorPage.getByPlaceholder("Username (letters, numbers, underscores)").fill(visitor.username);
+  await visitorPage.getByPlaceholder("Email").fill(visitor.email);
+  await visitorPage.getByPlaceholder("Password (min 8 characters)").fill(visitor.password);
+  await visitorPage.getByRole("button", { name: "Sign up" }).click();
+
+  await visitorPage.waitForURL(friendPath);
+  await visitorPage.getByRole("button", { name: "Send friend request" }).click();
+  await expect(visitorPage.getByText(`Request sent. You'll be friends once ${host.name} accepts.`)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText("No friends yet")).toBeVisible();
+  await page.getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByText("No friends yet")).toHaveCount(0);
+  await expect(page.getByText(visitor.name)).toBeVisible();
+
+  await visitorContext.close();
+});

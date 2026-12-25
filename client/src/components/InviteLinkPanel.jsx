@@ -1,14 +1,9 @@
 import { useState } from "react";
 import api from "../api/client";
+import ShareLinkActions from "./ShareLinkActions";
 
-// Makes a shareable "join this group" link and offers ways to send it.
-//
-// Sharing goes through what the device already has rather than any social
-// network's SDK: on a phone, the Web Share API opens the system share sheet
-// (WhatsApp, Messages, Instagram, Slack - whatever is installed); elsewhere
-// it's copy-to-clipboard plus ordinary links that open each app with the
-// message filled in. No API keys, no third-party script on the page, and
-// nothing is sent anywhere until the person picks where to send it.
+// Makes a shareable "join this group" link; ShareLinkActions offers the ways
+// to send it.
 //
 // The link can't be shown again later (the server keeps only a hash of it),
 // so each "Create" makes a new one; "Turn off" stops all of them at once.
@@ -17,10 +12,6 @@ export default function InviteLinkPanel({ groupId, groupName }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-
-  const message = `Join "${groupName}" on SplitFinance so we can split expenses:`;
-  const fullMessage = invite ? `${message} ${invite.url}` : "";
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   async function handleCreate() {
     setError("");
@@ -33,27 +24,6 @@ export default function InviteLinkPanel({ groupId, groupName }) {
       setError(err.response?.data?.error || "Couldn't create an invite link");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function handleCopy() {
-    setError("");
-    try {
-      await navigator.clipboard.writeText(invite.url);
-      setNotice("Link copied");
-    } catch {
-      // No clipboard access (an older browser, or a page not served over
-      // HTTPS): the link is in the box above, already selectable.
-      setError("Couldn't copy automatically - select the link above and copy it.");
-    }
-  }
-
-  async function handleShare() {
-    try {
-      await navigator.share({ title: `Join ${groupName} on SplitFinance`, text: message, url: invite.url });
-    } catch (err) {
-      // Closing the share sheet without picking anything is not an error.
-      if (err?.name !== "AbortError") setError("Couldn't open sharing - copy the link instead.");
     }
   }
 
@@ -71,18 +41,6 @@ export default function InviteLinkPanel({ groupId, groupName }) {
       setBusy(false);
     }
   }
-
-  const enc = encodeURIComponent;
-  const destinations = invite
-    ? [
-        ["WhatsApp", `https://wa.me/?text=${enc(fullMessage)}`],
-        // "?&body=" rather than "?body=": the form both iOS and Android
-        // Messages accept.
-        ["Messages", `sms:?&body=${enc(fullMessage)}`],
-        ["Telegram", `https://t.me/share/url?url=${enc(invite.url)}&text=${enc(message)}`],
-        ["Email", `mailto:?subject=${enc(`Join ${groupName} on SplitFinance`)}&body=${enc(fullMessage)}`],
-      ]
-    : [];
 
   return (
     <div className="mt-4 border rounded-lg bg-white p-3">
@@ -102,47 +60,13 @@ export default function InviteLinkPanel({ groupId, groupName }) {
       </p>
 
       {invite && (
-        <div className="mt-3 space-y-2">
-          <input
-            readOnly
-            aria-label="Invite link"
-            value={invite.url}
-            onFocus={(e) => e.target.select()}
-            className="w-full border rounded px-2 py-1.5 text-sm bg-gray-50"
-          />
-          <div className="flex flex-wrap gap-2">
-            {canShare && (
-              <button
-                type="button"
-                onClick={handleShare}
-                className="text-sm bg-emerald-600 text-white px-3 py-1.5 rounded hover:bg-emerald-700"
-              >
-                Share…
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="text-sm border px-3 py-1.5 rounded hover:bg-gray-50"
-            >
-              Copy link
-            </button>
-            {destinations.map(([label, href]) => (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm border px-3 py-1.5 rounded hover:bg-gray-50"
-              >
-                {label}
-              </a>
-            ))}
-          </div>
-          <p className="text-xs text-gray-500">
-            Works for 7 days, or until {invite.maxUses} people have joined with it.
-          </p>
-        </div>
+        <ShareLinkActions
+          url={invite.url}
+          label="Invite link"
+          title={`Join ${groupName} on SplitFinance`}
+          message={`Join "${groupName}" on SplitFinance so we can split expenses:`}
+          maxUses={invite.maxUses}
+        />
       )}
 
       {notice && <p className="text-sm text-emerald-700 mt-2">{notice}</p>}

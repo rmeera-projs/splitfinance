@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useFriends } from "../hooks/useFriends";
 
 // Persistent top bar for every protected page (see App.jsx's ProtectedRoute) -
 // the app's one main menu, rather than each page inventing its own
 // account/logout controls.
 export default function NavBar() {
   const { user, logout } = useAuth();
+  // Requests waiting on you are the only friend thing that needs doing, so
+  // the count rides on the link rather than hiding on the Friends page.
+  const { incoming, enabled: friendsEnabled } = useFriends();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -29,6 +33,20 @@ export default function NavBar() {
           SplitFinance
         </Link>
 
+        <div className="flex items-center gap-5">
+        {friendsEnabled && (
+          <Link to="/friends" className="text-sm font-medium text-gray-700 hover:text-gray-900">
+            Friends
+            {incoming.length > 0 && (
+              <span
+                className="ml-1 inline-block min-w-5 text-center text-xs bg-emerald-600 text-white rounded-full px-1.5"
+                aria-label={`${incoming.length} friend request${incoming.length === 1 ? "" : "s"}`}
+              >
+                {incoming.length}
+              </span>
+            )}
+          </Link>
+        )}
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((open) => !open)}
@@ -61,6 +79,7 @@ export default function NavBar() {
               </button>
             </div>
           )}
+        </div>
         </div>
       </div>
     </nav>

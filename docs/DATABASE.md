@@ -4,7 +4,7 @@ Schema, the cents-as-integers rule, and how migrations roll back. See the main [
 
 ## Data Model
 
-9 tables:
+11 tables:
 
 ```
 users                  (id, name, username, email, password_hash, token_version, is_admin, is_demo, created_at)
@@ -16,6 +16,8 @@ settlements            (id, group_id, from_user, to_user, amount¹, date, create
 password_reset_tokens  (id, user_id, token_hash, expires_at, used_at, created_at)
 email_verification_tokens (id, user_id, token_hash, expires_at, used_at, created_at)
 group_invites          (id, group_id, created_by, token_hash, expires_at, max_uses, use_count, revoked_at, created_at)
+friendships            (id, user_a_id, user_b_id, requested_by, accepted_at, created_at)
+friend_links           (id, user_id, token_hash, expires_at, revoked_at, created_at)
 ```
 
 ¹ `INTEGER`, holding **cents** rather than dollars — see Money below.
@@ -26,6 +28,12 @@ the Cohere-backed features only — see [SECURITY.md](SECURITY.md).
 `group_invites` holds a SHA-256 hash of each invite link's token, never the
 token itself, and cascades with its group - see
 [Invite Links](ARCHITECTURE.md#-invite-links) in ARCHITECTURE.md.
+
+`friendships` holds one row per pair, smaller user id first, enforced by
+`CHECK` constraints along with `requested_by` being one of the two;
+`accepted_at` is `NULL` while the request is pending. `friend_links` hashes
+its tokens like `group_invites`. Both cascade with their users - see
+[Friends](ARCHITECTURE.md#-friends) in ARCHITECTURE.md.
 
 See `server/prisma/schema.prisma` for the full schema.
 

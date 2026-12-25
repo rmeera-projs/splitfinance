@@ -11,8 +11,8 @@ splitfinance/
 ├── .github/workflows/     CI: test on every PR, deploy to AWS on merge
 
 ## API Surface
-32 REST endpoints across 9 resources (auth, users, groups, expenses,
-settlements, insights, admin, assistant, invites) - see `server/src/routes/`.
+40 REST endpoints across 10 resources (auth, users, groups, expenses,
+settlements, insights, admin, assistant, invites, friends) - see `server/src/routes/`.
 
 ## Tech Stack
 | Layer | Choice |
@@ -245,6 +245,57 @@ everything in it, and a demo account in a real group is one the cleanup has
 to leave in place forever. Finalized groups refuse both too, matching
 `addMembers`. Everyone already in the group sees a live "X joined with an
 invite link" notice over the existing socket.
+
+## 🤝 Friends
+
+Friends are contacts, not money: being friends with someone changes no
+balance and shows no expense. What it buys is speed - your friends are
+offered as one-click chips when you make a group or add members, instead of
+retyping a username.
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /api/friends` | signed in | your friends, requests to you, requests you've sent |
+| `POST /api/friends/requests` | signed in | asks someone you share a group with |
+| `POST /api/friends/requests/:id/accept` | the person asked | accepts |
+| `DELETE /api/friends/:id` | either person | declines, cancels, or unfriends |
+| `POST /api/friends/links` | signed in | makes a friend link |
+| `DELETE /api/friends/links` | signed in | turns off all your friend links |
+| `POST /api/friends/links/preview` | anyone | the link owner's name and username |
+| `POST /api/friends/links/request` | signed in | sends the link's owner a request |
+
+([`friendController.js`](../server/src/controllers/friendController.js),
+[`useFriends.js`](../client/src/hooks/useFriends.js),
+[`MemberChip.jsx`](../client/src/components/MemberChip.jsx),
+[`FriendsPage.jsx`](../client/src/pages/FriendsPage.jsx),
+[`FriendLinkPage.jsx`](../client/src/pages/FriendLinkPage.jsx).)
+
+**Every route ends with the other person accepting.** Tapping a member's name
+in a group sends a request; so does opening someone's friend link. Neither
+makes anyone a friend on its own. The one shortcut: if you ask someone who
+has already asked you, that *is* the acceptance, so two people adding each
+other at once end up friends rather than with two crossed requests.
+
+**One row per pair.** `friendships` stores each pair once with the smaller
+user id first (a `CHECK` constraint enforces the order) and a unique index on
+the pair, so "A asked B" and "B asked A" can't both exist. `requested_by`
+says who asked (also constrained to be one of the pair) and `accepted_at` is
+`NULL` until they say yes. Declining, cancelling and unfriending are the same
+delete, so there is no "declined" state to hide or leak, and anyone can
+simply ask again.
+
+**Who you can ask.** A request by user id is only accepted for someone you
+share a group with. User ids are sequential, so without that check anyone
+could request every account in turn and learn each one's name. For anyone
+else there's the friend link: it works like an invite link (7 days, hash
+only, token in the POST body, turn them all off at once) with no use cap,
+since every use still needs your acceptance. Friends see only each other's
+name and username.
+
+**Demo accounts are kept out**, for the same reason as invite links: the
+24-hour cleanup would otherwise have to decide what to do with a real
+person's friendship. They get no Friends page, a demo sandbox's members are
+plain labels, and the API refuses them.
 
 ## 🔑 Password Reset
 

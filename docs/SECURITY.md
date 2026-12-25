@@ -163,6 +163,14 @@ review once the app was live on a real domain:
   `?next=` return path is followed only if it stays on this site, or the login
   page would become an open redirect. Demo accounts can neither make nor use
   links. See [Invite Links](ARCHITECTURE.md#-invite-links) in ARCHITECTURE.md
+- **Friend requests can't be used to walk the user table** - a request by
+  user id is refused unless you already share a group with that person,
+  because ids are sequential and each request would otherwise reveal a name.
+  Anyone else needs your friend link, which is hashed and sent in a POST
+  body like an invite link. Nothing ever makes two people friends without
+  the second one accepting, and friends see only each other's name and
+  username, never an email. See [Friends](ARCHITECTURE.md#-friends) in
+  ARCHITECTURE.md
 - **Receipt uploads are narrow and never persisted** - a size cap, the file
   type decided from its bytes rather than its name, and no copy kept anywhere,
   because a receipt photo can carry card digits and a name. See

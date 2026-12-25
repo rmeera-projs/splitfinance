@@ -1,17 +1,17 @@
-const crypto = require("crypto");
 const { z } = require("zod");
 const prisma = require("../config/prisma");
 const { ApiError } = require("../middleware/errorHandler");
 const { emitGroupActivity } = require("../services/realtimeService");
 const { logSecurityEvent } = require("../services/securityLog");
 const fields = require("../utils/validators");
+const { newLinkToken, hashLinkToken, isLinkTokenShape, clientUrl } = require("../utils/linkTokens");
 
 // Shareable "join this group" links. Whoever joins sees every expense and
 // balance in the group, so a link is a real grant of access, and it is
 // treated like the app's other emailed tokens:
 //
-// - Only a SHA-256 hash is stored (see GroupInvite in schema.prisma), so a
-//   leaked database does not hand out working links.
+// - Only a SHA-256 hash is stored (see utils/linkTokens.js), so a leaked
+//   database does not hand out working links.
 // - The token travels in a POST body, never in an API URL. Request paths
 //   end up in the security log on 403s, 500s and rejected sessions (see
 //   errorHandler.js and requireAuth), and a token in the path would end up
@@ -21,19 +21,7 @@ const fields = require("../utils/validators");
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const INVITE_MAX_USES = 20;
 
-// 32 random bytes, base64url-encoded: always 43 characters from this set.
-// Anything else can't be one of ours, so it's refused before the lookup.
-const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
-
 const tokenSchema = z.object({ token: fields.linkToken() });
-
-function hashToken(rawToken) {
-  return crypto.createHash("sha256").update(rawToken).digest("hex");
-}
-
-function clientUrl() {
-  return process.env.CLIENT_URL || "http://localhost:5173";
-}
 
 const ASK_FOR_A_NEW_ONE = "Ask someone in the group for a new one.";
 const NOT_FOUND = "This invite link isn't valid. Check you copied all of it, or ask someone in the group for a new one.";
@@ -63,9 +51,9 @@ async function assertMember(groupId, userId) {
 // Looks a raw token up, or throws the 404 a stranger guessing at links
 // should get. A malformed token gets the same answer as an unknown one.
 async function findInvite(rawToken) {
-  if (!TOKEN_SHAPE.test(rawToken)) throw new ApiError(404, NOT_FOUND);
+  if (!isLinkTokenShape(rawToken)) throw new ApiError(404, NOT_FOUND);
   const invite = await prisma.groupInvite.findUnique({
-    where: { tokenHash: hashToken(rawToken) },
+    where: { tokenHash: hashLinkToken(rawToken) },
     include: {
       group: { select: { id: true, name: true, isFinalized: true, isDemo: true, _count: { select: { members: true } } } },
       creator: { select: { name: true } },
@@ -107,12 +95,12 @@ async function createInvite(req, res, next) {
       throw new ApiError(400, "This group is finalized - reopen it to invite people");
     }
 
-    const rawToken = crypto.randomBytes(32).toString("base64url");
+    const rawToken = newLinkToken();
     const invite = await prisma.groupInvite.create({
       data: {
         groupId,
         createdBy: req.userId,
-        tokenHash: hashToken(rawToken),
+        tokenHash: hashLinkToken(rawToken),
         expiresAt: new Date(Date.now() + INVITE_TTL_MS),
         maxUses: INVITE_MAX_USES,
       },
@@ -234,7 +222,6 @@ module.exports = {
   previewInvite,
   acceptInvite,
   inviteProblem,
-  hashToken,
   INVITE_TTL_MS,
   INVITE_MAX_USES,
 };

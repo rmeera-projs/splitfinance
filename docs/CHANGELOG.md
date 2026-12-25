@@ -3,6 +3,16 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] Friends - tap a member's name on a group page to send a friend
+  request, or share your friend link with someone you don't share a group
+  with (it works for 7 days and survives signing up, like an invite link).
+  Either way the other person accepts before you're friends; two people
+  asking each other at once just become friends. Friends then show up as
+  one-click chips when making a group or adding members, and the nav bar
+  counts requests waiting on you. Requests by user id only reach people you
+  already share a group with, so the sequential ids can't be walked to learn
+  everyone's name. Friends are contacts only - no balances, no expenses -
+  and demo accounts are kept out
 - [x] Invite links - a member makes a link from the group page and shares it
   through the phone's own share sheet, or copies it and uses the WhatsApp,
   Messages, Telegram or email shortcuts. A friend with no account opens it,

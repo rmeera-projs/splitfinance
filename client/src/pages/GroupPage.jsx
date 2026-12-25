@@ -5,6 +5,8 @@ import { useAuth } from "../context/AuthContext";
 import InsightsPanel from "../components/InsightsPanel";
 import ReceiptItemSplitter from "../components/ReceiptItemSplitter";
 import InviteLinkPanel from "../components/InviteLinkPanel";
+import MemberChip from "../components/MemberChip";
+import { useFriends } from "../hooks/useFriends";
 import { getSocket } from "../realtime/socket";
 import { parseAmountToCents, formatCents, centsToInputValue, splitEvenly } from "../utils/money";
 import { EMPTY_FILTERS, filterExpenses, hasActiveFilters } from "../utils/expenseFilters";
@@ -86,6 +88,7 @@ export default function GroupPage() {
 
   const [memberIdentifiers, setMemberIdentifiers] = useState("");
   const [memberError, setMemberError] = useState("");
+  const friends = useFriends();
 
   // Set when a socket "group-activity" event arrives for this group from
   // someone else - shown as a dismissable banner naming what changed. The
@@ -479,6 +482,18 @@ export default function GroupPage() {
     }
   }
 
+  // A friend is added the same way as a typed username - the server's
+  // addMembers checks membership and finalization exactly as it does there.
+  async function handleAddFriend(friend) {
+    setMemberError("");
+    try {
+      await api.post(`/groups/${id}/members`, { memberIdentifiers: [friend.username] });
+      fetchGroup();
+    } catch (err) {
+      setMemberError(err.response?.data?.error || `Couldn't add ${friend.name}`);
+    }
+  }
+
   async function handleToggleFinalize() {
     const finalized = !group.isFinalized;
     const message = finalized
@@ -498,6 +513,10 @@ export default function GroupPage() {
   }
 
   if (!group) return null;
+
+  // Friends who aren't in this group yet, offered as one-click adds.
+  const memberIds = new Set(group.members.map((m) => m.user.id));
+  const addableFriends = friends.friends.filter((f) => !memberIds.has(f.user.id));
 
   const visibleExpenses = filterExpenses(group.expenses, filters);
   const filtering = hasActiveFilters(filters);
@@ -642,13 +661,13 @@ export default function GroupPage() {
             <h2 className="font-semibold mb-2">Members</h2>
             <ul className="flex flex-wrap gap-2 mb-3">
               {group.members.map((m) => (
-                <li
+                <MemberChip
                   key={m.user.id}
-                  className="text-sm bg-white border rounded-full px-3 py-1"
-                >
-                  <span>{m.user.id === user.id ? "You" : m.user.name}</span>
-                  <span className="text-gray-400"> @{m.user.username}</span>
-                </li>
+                  member={m.user}
+                  isMe={m.user.id === user.id}
+                  // Not in a demo sandbox: it's deleted after 24 hours.
+                  friends={group.isDemo ? null : friends}
+                />
               ))}
             </ul>
             {group.isFinalized ? (
@@ -667,6 +686,23 @@ export default function GroupPage() {
                   Add
                 </button>
               </form>
+            )}
+            {!group.isFinalized && !group.isDemo && addableFriends.length > 0 && (
+              <div className="mt-3">
+                <p className="text-xs text-gray-500 mb-1">Add a friend</p>
+                <div className="flex flex-wrap gap-2">
+                  {addableFriends.map(({ user: friend }) => (
+                    <button
+                      key={friend.id}
+                      type="button"
+                      onClick={() => handleAddFriend(friend)}
+                      className="text-sm border border-dashed rounded-full px-3 py-1 hover:bg-gray-50"
+                    >
+                      + {friend.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
             {/* Not offered in a demo sandbox: it's deleted after 24 hours,
                 and the server refuses links for it anyway. */}

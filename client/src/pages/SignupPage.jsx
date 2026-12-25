@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { safeNextPath, nextQuery } from "../utils/safeNext";
 
 const INVITE_HINT = "Create a free account to accept your invite.";
+const FRIEND_HINT = "Create a free account to send your friend request.";
 
 export default function SignupPage() {
   const { signup, demoLogin } = useAuth();
@@ -13,7 +14,10 @@ export default function SignupPage() {
   // utils/safeNext.js for why).
   const [searchParams] = useSearchParams();
   const next = safeNextPath(searchParams.get("next"));
-  const fromInvite = next.startsWith("/join/");
+  // Arriving from a group invite or a friend link. The demo is hidden
+  // then: a demo account can use neither.
+  const fromFriendLink = next.startsWith("/friend/");
+  const fromInvite = next.startsWith("/join/") || fromFriendLink;
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -53,7 +57,7 @@ export default function SignupPage() {
         <h1 className="text-2xl font-bold mb-6 text-center">Create your account</h1>
         {fromInvite && (
           <p className="text-sm text-center text-gray-600 -mt-3 mb-5">
-            {INVITE_HINT}
+            {fromFriendLink ? FRIEND_HINT : INVITE_HINT}
           </p>
         )}
         <div className="space-y-4">

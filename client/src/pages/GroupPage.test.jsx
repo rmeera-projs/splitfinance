@@ -81,10 +81,13 @@ function renderGroupPage() {
 // (fired once on mount) independently of however many times a handler
 // re-fetches /groups/:id afterward (settle up, finalize, edit, delete all
 // trigger a refetch).
-function mockGroupResponse(response) {
+function mockGroupResponse(response, friends = []) {
   api.get.mockImplementation((url) => {
     if (url === "/expenses/categories") {
       return Promise.resolve({ data: { categories: CATEGORIES } });
+    }
+    if (url === "/friends") {
+      return Promise.resolve({ data: { friends, incoming: [], outgoing: [] } });
     }
     return Promise.resolve(response);
   });
@@ -1215,3 +1218,41 @@ describe("GroupPage - invite links", () => {
     expect(await screen.findByText(/Bob joined with an invite link/)).toBeInTheDocument();
   });
 });
+
+describe("GroupPage - friends", () => {
+  const CAT = { id: 3, name: "Cat", username: "cat3" };
+
+  test("a friend who isn't in the group is one click to add", async () => {
+    const user = userEvent.setup();
+    mockGroupResponse({ data: baseGroup() }, [
+      { friendshipId: 1, user: OTHER }, // already a member - not offered
+      { friendshipId: 2, user: CAT },
+    ]);
+    api.post.mockResolvedValue({ data: {} });
+    renderGroupPage();
+
+    await user.click(await screen.findByRole("button", { name: "+ Cat" }));
+
+    expect(api.post).toHaveBeenCalledWith("/groups/7/members", { memberIdentifiers: ["cat3"] });
+    expect(screen.queryByRole("button", { name: "+ Bob" })).not.toBeInTheDocument();
+  });
+
+  test("clicking a member opens their friend menu", async () => {
+    const user = userEvent.setup();
+    mockGroupResponse({ data: baseGroup() });
+    renderGroupPage();
+
+    await user.click(await screen.findByRole("button", { name: /Bob/ }));
+
+    expect(screen.getByRole("button", { name: "Add friend" })).toBeInTheDocument();
+  });
+
+  test("a demo sandbox's members are plain labels", async () => {
+    mockGroupResponse({ data: baseGroup({ isDemo: true }) });
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+
+    expect(screen.queryByRole("button", { name: /@bob2/ })).not.toBeInTheDocument();
+  });
+});
+

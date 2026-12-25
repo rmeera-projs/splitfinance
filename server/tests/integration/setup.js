@@ -51,6 +51,8 @@ async function resetDatabase() {
   await prisma.expenseSplit.deleteMany();
   await prisma.expense.deleteMany();
   await prisma.settlement.deleteMany();
+  await prisma.friendLink.deleteMany();
+  await prisma.friendship.deleteMany();
   await prisma.groupInvite.deleteMany();
   await prisma.groupMember.deleteMany();
   await prisma.group.deleteMany();

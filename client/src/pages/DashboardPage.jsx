@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import InsightsPanel from "../components/InsightsPanel";
 import BalancesPanel from "../components/BalancesPanel";
 import AssistantChat from "../components/AssistantChat";
+import { useFriends } from "../hooks/useFriends";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -15,6 +16,10 @@ export default function DashboardPage() {
   const [balances, setBalances] = useState(null);
   const [newGroupName, setNewGroupName] = useState("");
   const [memberIdentifiers, setMemberIdentifiers] = useState("");
+  // Friends picked with the chips under the form, by username - sent
+  // alongside anything typed, so the server handles both the same way.
+  const [pickedFriends, setPickedFriends] = useState([]);
+  const { friends } = useFriends();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -41,15 +46,17 @@ export default function DashboardPage() {
 
     // Comma or newline separated list of emails/usernames to invite. Only
     // ones that already belong to a registered user are added (see README).
-    const identifiers = memberIdentifiers
+    const typed = memberIdentifiers
       .split(/[,\n]/)
       .map((s) => s.trim())
       .filter(Boolean);
+    const identifiers = [...new Set([...typed, ...pickedFriends])];
 
     try {
       const { data } = await api.post("/groups", { name: newGroupName, memberIdentifiers: identifiers });
       setNewGroupName("");
       setMemberIdentifiers("");
+      setPickedFriends([]);
       if (data.unmatchedIdentifiers?.length) {
         setError(
           `Group created, but these don't match an account so weren't added: ${data.unmatchedIdentifiers.join(", ")}`
@@ -99,6 +106,34 @@ export default function DashboardPage() {
           value={memberIdentifiers}
           onChange={(e) => setMemberIdentifiers(e.target.value)}
         />
+        {friends.length > 0 && (
+          <div>
+            <p className="text-xs text-gray-500 mb-1">Add friends</p>
+            <div className="flex flex-wrap gap-2">
+              {friends.map(({ user: friend }) => {
+                const picked = pickedFriends.includes(friend.username);
+                return (
+                  <button
+                    key={friend.id}
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() =>
+                      setPickedFriends((prev) =>
+                        picked ? prev.filter((u) => u !== friend.username) : [...prev, friend.username]
+                      )
+                    }
+                    className={`text-sm rounded-full px-3 py-1 border ${
+                      picked ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white hover:bg-gray-50"
+                    }`}
+                  >
+                    {picked ? "✓ " : "+ "}
+                    {friend.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
 

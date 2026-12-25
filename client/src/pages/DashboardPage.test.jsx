@@ -28,8 +28,11 @@ const NO_BALANCES = { totalOwedToYou: 0, totalYouOwe: 0, people: [] };
 // /users/me/balances on mount (and re-fetches /groups after creating a
 // group), so a single mockResolvedValue would answer every endpoint with the
 // same shape. `balances` may be an Error to simulate that request failing.
-function mockApiGet({ groups, insightItems = [], balances = NO_BALANCES }) {
+function mockApiGet({ groups, insightItems = [], balances = NO_BALANCES, friends = [] }) {
   api.get.mockImplementation((url) => {
+    if (url === "/friends") {
+      return Promise.resolve({ data: { friends, incoming: [], outgoing: [] } });
+    }
     if (url === "/insights") {
       return Promise.resolve({ data: { items: insightItems } });
     }
@@ -159,3 +162,49 @@ describe("DashboardPage - balances", () => {
     expect(screen.queryByText(/settled up/i)).not.toBeInTheDocument();
   });
 });
+
+describe("DashboardPage - adding friends to a new group", () => {
+  const FRIENDS = [
+    { friendshipId: 1, user: { id: 2, name: "Bob", username: "bob2" } },
+    { friendshipId: 2, user: { id: 3, name: "Cat", username: "cat3" } },
+  ];
+
+  test("picked friends are sent by username, alongside anything typed", async () => {
+    const user = userEvent.setup();
+    mockApiGet({ groups: [], friends: FRIENDS });
+    api.post.mockResolvedValue({ data: { id: 3, unmatchedIdentifiers: [] } });
+    renderDashboard();
+
+    await user.type(screen.getByPlaceholderText("New group name"), "Cabin");
+    await user.type(screen.getByPlaceholderText(/invite by email/i), "dee@example.com");
+    await user.click(await screen.findByRole("button", { name: /Bob/ }));
+    expect(screen.getByRole("button", { name: /Bob/ })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/groups", { name: "Cabin", memberIdentifiers: ["dee@example.com", "bob2"] })
+    );
+    // And the picks reset for the next group.
+    await waitFor(() => expect(screen.getByRole("button", { name: /Bob/ })).toHaveAttribute("aria-pressed", "false"));
+  });
+
+  test("picking a friend twice un-picks them", async () => {
+    const user = userEvent.setup();
+    mockApiGet({ groups: [], friends: FRIENDS });
+    renderDashboard();
+
+    const cat = await screen.findByRole("button", { name: /Cat/ });
+    await user.click(cat);
+    await user.click(cat);
+
+    expect(cat).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("with no friends, there's nothing extra on the form", async () => {
+    mockApiGet({ groups: [] });
+    renderDashboard();
+    await screen.findByText(/no groups yet/i);
+    expect(screen.queryByText("Add friends")).not.toBeInTheDocument();
+  });
+});
+

@@ -20,6 +20,7 @@ const publicUserSelect = {
   username: true,
   email: true,
   isAdmin: true,
+  isDemo: true,
   emailVerifiedAt: true,
   createdAt: true,
 };
@@ -42,6 +43,11 @@ function presentUser(user) {
     username: user.username,
     email: user.email,
     isAdmin: user.isAdmin,
+    // Lets the client hide what a demo sandbox can't do (friends, invite
+    // links) instead of offering buttons the server will refuse. The
+    // server never trusts this back from the client - requireAuth reads
+    // isDemo from the database on every request.
+    isDemo: user.isDemo,
     emailVerified: Boolean(user.emailVerifiedAt),
     ...(user.createdAt !== undefined && { createdAt: user.createdAt }),
   };

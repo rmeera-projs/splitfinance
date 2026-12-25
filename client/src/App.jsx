@@ -8,6 +8,8 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import JoinPage from "./pages/JoinPage";
+import FriendLinkPage from "./pages/FriendLinkPage";
+import FriendsPage from "./pages/FriendsPage";
 import DashboardPage from "./pages/DashboardPage";
 import GroupPage from "./pages/GroupPage";
 import AccountPage from "./pages/AccountPage";
@@ -41,6 +43,7 @@ export default function App() {
       {/* Also outside ProtectedRoute: an invite link is mostly opened by
           someone who has no account yet. */}
       <Route path="/join/:token" element={<JoinPage />} />
+      <Route path="/friend/:token" element={<FriendLinkPage />} />
       <Route
         path="/"
         element={
@@ -54,6 +57,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <GroupPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/friends"
+        element={
+          <ProtectedRoute>
+            <FriendsPage />
           </ProtectedRoute>
         }
       />
