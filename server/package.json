@@ -23,11 +23,11 @@
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
+    "express-rate-limit": "^8.7.6",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.4.0",
-    "resend": "^6.41.0",
+    "resend": "^6.43.2",
     "socket.io": "^4.8.4",
     "zod": "^4.6.5"
   },
