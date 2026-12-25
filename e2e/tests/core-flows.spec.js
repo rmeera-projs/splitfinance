@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("fs");
-const { uniqueUser, signUp, createGroup, addExpense, accountMenu, logOut, logIn } = require("./helpers");
+const { uniqueUser, signUp, createGroup, addExpense, openMembers, accountMenu, logOut, logIn } = require("./helpers");
 
 test("signup lands on the dashboard with the new account's name", async ({ page }) => {
   const user = await signUp(page);
@@ -325,6 +325,7 @@ test("searching narrows the expense list and clearing brings it back", async ({ 
   await addExpense(page, "Firewood", "15");
   await expect(page.getByText("Firewood")).toBeVisible();
 
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByLabel("Search expenses").fill("tent");
   await expect(page.getByText("Tent rental")).toBeVisible();
   await expect(page.getByText("Firewood")).not.toBeVisible();
@@ -435,7 +436,9 @@ test("two visitors trying the demo at once get independent sandboxes", async ({ 
   await pageA.getByRole("link", { name: /Ski Trip/ }).click();
   await pageB.getByRole("link", { name: /Ski Trip/ }).click();
 
-  const memberList = (page) => page.locator("h2", { hasText: "Members" }).locator("+ ul li");
+  await openMembers(pageA);
+  await openMembers(pageB);
+  const memberList = (page) => page.locator("h2", { hasText: "In this group" }).locator("+ ul li");
   const membersA = await memberList(pageA).allTextContents();
   const membersB = await memberList(pageB).allTextContents();
   expect(membersA).toHaveLength(3);
@@ -451,6 +454,10 @@ test("a friend with no account joins through an invite link", async ({ page, bro
   const groupName = `Invite ${Date.now()}`;
   await createGroup(page, groupName);
 
+  await openMembers(page);
+  // The expenses panel is a grid on a wide screen, which would beat `hidden`
+  // if its classes stayed on. Only real CSS can show that.
+  await expect(page.getByRole("heading", { name: "Balances" })).toBeHidden();
   await page.getByRole("button", { name: "Create link" }).click();
   const url = await page.getByLabel("Invite link").inputValue();
   expect(url).toMatch(/\/join\/[A-Za-z0-9_-]{43}$/);
@@ -488,6 +495,7 @@ test("a turned-off invite link tells the visitor so", async ({ page, browser }) 
   await signUp(page, uniqueUser("host"));
   await createGroup(page, `Revoke ${Date.now()}`);
 
+  await openMembers(page);
   await page.getByRole("button", { name: "Create link" }).click();
   const joinPath = new URL(await page.getByLabel("Invite link").inputValue()).pathname;
   page.once("dialog", (dialog) => dialog.accept());
@@ -517,6 +525,7 @@ test("a group member becomes a friend once they accept, then is one click to add
   await signUp(page, uniqueUser("host"));
   await createGroup(page, `Friends ${Date.now()}`, [other.username]);
 
+  await openMembers(page);
   await page.getByRole("button", { name: new RegExp(`@${other.username}`) }).click();
   await page.getByRole("button", { name: "Add friend" }).click();
   await expect(page.getByText("Friend request sent")).toBeVisible();
@@ -535,11 +544,13 @@ test("a group member becomes a friend once they accept, then is one click to add
   await page.getByRole("button", { name: "Create" }).click();
   await page.getByRole("link", { name: new RegExp(groupName) }).click();
   await page.waitForURL(/\/groups\/\d+/);
+  await openMembers(page);
   await expect(page.getByRole("button", { name: new RegExp(`@${other.username}`) })).toBeVisible();
 
   // And into an existing group from its page.
   await page.goto("/");
   await createGroup(page, `Solo ${Date.now()}`);
+  await openMembers(page);
   await page.getByRole("button", { name: `+ ${other.name}` }).click();
   await expect(page.getByRole("button", { name: new RegExp(`@${other.username}`) })).toBeVisible();
 
@@ -606,4 +617,22 @@ test("an expense's options menu opens over the rows beneath it", async ({ page }
   await newest.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Third thing")).toHaveCount(0);
   await expect(page.getByText("Second thing")).toBeVisible();
+});
+
+// The order comes from CSS alone, so only a real browser can check it.
+test("on a phone the charts come after the expenses, on a desktop beside them", async ({ page }) => {
+  await signUp(page);
+  await createGroup(page, `Layout ${Date.now()}`);
+  const box = (name) => page.getByRole("heading", { name, exact: true }).boundingBox();
+
+  await page.setViewportSize({ width: 375, height: 750 });
+  const [balances, add, activity, insights] = await Promise.all(["Balances", "Add expense", "Activity", "Insights"].map(box));
+  expect(balances.y).toBeLessThan(add.y);
+  expect(add.y).toBeLessThan(activity.y);
+  expect(activity.y).toBeLessThan(insights.y);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const [wideAdd, wideBalances, wideInsights] = await Promise.all(["Add expense", "Balances", "Insights"].map(box));
+  expect(wideBalances.x).toBeGreaterThan(wideAdd.x);
+  expect(wideInsights.x).toBe(wideBalances.x);
 });

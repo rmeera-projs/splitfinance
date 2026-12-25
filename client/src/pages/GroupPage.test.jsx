@@ -108,9 +108,13 @@ function openOptions(user, description) {
   return user.click(screen.getByRole("button", { name: `Options for ${description}` }));
 }
 // "You"/member names also appear in the "Paid by" select options - scope to
-// the Members section to avoid ambiguous matches.
+// the member list to avoid ambiguous matches.
 function membersSection() {
-  return within(screen.getByText("Members").closest("section"));
+  return within(screen.getByText("In this group").closest("section"));
+}
+// Members and invites are on their own tab; the page opens on Expenses.
+async function openMembersTab(user) {
+  await user.click(await screen.findByRole("tab", { name: /Members/ }));
 }
 // The Insights panel's "By member" breakdown can coincidentally show the
 // same dollar figure as a balance (e.g. a member's total spend equalling
@@ -880,10 +884,10 @@ describe("GroupPage - adding members", () => {
     api.post.mockResolvedValue({ data: { ...baseGroup(), unmatchedIdentifiers: [] } });
 
     renderGroupPage();
-    await screen.findByText("Ski Trip");
+    await openMembersTab(user);
 
     await user.type(
-      screen.getByPlaceholderText(/add by email/i),
+      screen.getByLabelText(/add someone who has an account/i),
       "carol@example.com, dave99"
     );
     await user.click(screen.getByRole("button", { name: "Add" }));
@@ -901,9 +905,9 @@ describe("GroupPage - adding members", () => {
     api.post.mockResolvedValue({ data: { ...baseGroup(), unmatchedIdentifiers: ["nobody@example.com"] } });
 
     renderGroupPage();
-    await screen.findByText("Ski Trip");
+    await openMembersTab(user);
 
-    await user.type(screen.getByPlaceholderText(/add by email/i), "nobody@example.com");
+    await user.type(screen.getByLabelText(/add someone who has an account/i), "nobody@example.com");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByText(/nobody@example.com/)).toBeInTheDocument();
@@ -916,7 +920,7 @@ describe("GroupPage - adding members", () => {
     await screen.findByText("Ski Trip");
 
     expect(screen.getByText(/reopen it to add members/i)).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText(/add by email/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/add someone who has an account/i)).not.toBeInTheDocument();
   });
 });
 
@@ -1090,10 +1094,11 @@ describe("GroupPage - filtering expenses", () => {
     renderGroupPage();
     // Descriptions render as bare text nodes next to the category <select>
     // (see the Activity list markup), so no single element's full text
-    // equals just the description - wait on the filter bar instead, which
+    // equals just the description - wait on the Filter button instead, which
     // only appears once expenses have loaded.
-    await screen.findByLabelText("Search expenses");
-    return userEvent.setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Filter" }));
+    return user;
   }
 
   // Same reasoning as above: check each <li>'s full text rather than
@@ -1105,12 +1110,41 @@ describe("GroupPage - filtering expenses", () => {
     );
   };
 
-  test("has no filter bar until there is something to filter", async () => {
+  test("has no Filter button until there is something to filter", async () => {
     mockGroupResponse({ data: baseGroup() });
     renderGroupPage();
     await screen.findByText("Ski Trip");
 
+    expect(screen.queryByRole("button", { name: "Filter" })).not.toBeInTheDocument();
+  });
+
+  test("the filters stay out of the way until asked for", async () => {
+    mockGroupResponse({ data: baseGroup({ expenses: EXPENSES }) });
+    renderGroupPage();
+    const button = await screen.findByRole("button", { name: "Filter" });
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("Search expenses")).not.toBeInTheDocument();
+
+    await userEvent.setup().click(button);
+
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Search expenses")).toHaveFocus();
+  });
+
+  // Otherwise expenses would just look like they'd gone missing.
+  test("closing the filters keeps them on, and still says so", async () => {
+    const user = await renderWithExpenses();
+    await user.type(screen.getByLabelText("Search expenses"), "ski");
+
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+
+    expect(screen.queryByLabelText("Search expenses")).not.toBeInTheDocument();
+    expect(shown()).toEqual(["Apres-ski drinks"]);
+    expect(screen.getByText(/Showing 1 of 3 expenses/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(shown()).toHaveLength(3);
   });
 
   test("narrows the list by description and reports what is shown", async () => {
@@ -1210,13 +1244,14 @@ describe("GroupPage - invite links", () => {
   test("an open group offers an invite link", async () => {
     mockGroupResponse({ data: baseGroup() });
     renderGroupPage();
-    expect(await screen.findByRole("button", { name: "Create link" })).toBeInTheDocument();
+    await openMembersTab(userEvent.setup());
+    expect(screen.getByRole("button", { name: "Create link" })).toBeInTheDocument();
   });
 
   test("a finalized group doesn't", async () => {
     mockGroupResponse({ data: baseGroup({ isFinalized: true }) });
     renderGroupPage();
-    await screen.findByText("Ski Trip");
+    await openMembersTab(userEvent.setup());
     expect(screen.queryByRole("button", { name: "Create link" })).not.toBeInTheDocument();
   });
 
@@ -1225,7 +1260,7 @@ describe("GroupPage - invite links", () => {
   test("a demo sandbox doesn't", async () => {
     mockGroupResponse({ data: baseGroup({ isDemo: true }) });
     renderGroupPage();
-    await screen.findByText("Ski Trip");
+    await openMembersTab(userEvent.setup());
     expect(screen.queryByRole("button", { name: "Create link" })).not.toBeInTheDocument();
   });
 
@@ -1251,6 +1286,7 @@ describe("GroupPage - friends", () => {
     ]);
     api.post.mockResolvedValue({ data: {} });
     renderGroupPage();
+    await openMembersTab(user);
 
     await user.click(await screen.findByRole("button", { name: "+ Cat" }));
 
@@ -1262,8 +1298,9 @@ describe("GroupPage - friends", () => {
     const user = userEvent.setup();
     mockGroupResponse({ data: baseGroup() });
     renderGroupPage();
+    await openMembersTab(user);
 
-    await user.click(await screen.findByRole("button", { name: /Bob/ }));
+    await user.click(screen.getByRole("button", { name: /Bob/ }));
 
     expect(screen.getByRole("button", { name: "Add friend" })).toBeInTheDocument();
   });
@@ -1271,9 +1308,66 @@ describe("GroupPage - friends", () => {
   test("a demo sandbox's members are plain labels", async () => {
     mockGroupResponse({ data: baseGroup({ isDemo: true }) });
     renderGroupPage();
-    await screen.findByText("Ski Trip");
+    await openMembersTab(userEvent.setup());
 
     expect(screen.queryByRole("button", { name: /@bob2/ })).not.toBeInTheDocument();
   });
 });
 
+describe("GroupPage - tabs", () => {
+  test("opens on expenses, with members one click away", async () => {
+    const user = userEvent.setup();
+    mockGroupResponse({ data: baseGroup() });
+    renderGroupPage();
+
+    expect(await screen.findByRole("tab", { name: /Expenses/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /Members/ })).toHaveTextContent("2");
+    expect(screen.getByText("Balances")).toBeVisible();
+    expect(screen.getByText("In this group")).not.toBeVisible();
+
+    await openMembersTab(user);
+
+    expect(screen.getByText("Balances")).not.toBeVisible();
+    expect(screen.getByText("In this group")).toBeVisible();
+  });
+
+  // The server keeps only a hash of the link, so losing it here would lose it
+  // for good.
+  test("a new invite link is still there after looking at the expenses", async () => {
+    const user = userEvent.setup();
+    mockGroupResponse({ data: baseGroup() });
+    api.post.mockResolvedValue({ data: { url: "https://splitfinance.org/join/abc", maxUses: 20 } });
+    renderGroupPage();
+    await openMembersTab(user);
+    await user.click(screen.getByRole("button", { name: "Create link" }));
+    await screen.findByLabelText("Invite link");
+
+    await user.click(screen.getByRole("tab", { name: /Expenses/ }));
+    await openMembersTab(user);
+
+    expect(screen.getByLabelText("Invite link")).toHaveValue("https://splitfinance.org/join/abc");
+  });
+
+  test("a group with only you in it points at adding people", async () => {
+    const user = userEvent.setup();
+    mockGroupResponse({ data: baseGroup({ members: [{ user: ME }] }) });
+    renderGroupPage();
+
+    await user.click(await screen.findByRole("button", { name: "Add people" }));
+
+    expect(screen.getByRole("button", { name: "Create link" })).toBeVisible();
+  });
+
+  test("no such nudge once someone else is in, or when nobody can be added", async () => {
+    mockGroupResponse({ data: baseGroup() });
+    const { unmount } = renderGroupPage();
+    await screen.findByText("Ski Trip");
+    expect(screen.queryByRole("button", { name: "Add people" })).not.toBeInTheDocument();
+    unmount();
+
+    mockGroupResponse({ data: baseGroup({ members: [{ user: ME }], isFinalized: true }) });
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+    expect(screen.queryByRole("button", { name: "Add people" })).not.toBeInTheDocument();
+  });
+});

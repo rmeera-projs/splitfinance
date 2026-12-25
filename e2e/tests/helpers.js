@@ -80,4 +80,9 @@ async function addExpense(page, description, amount) {
   await page.getByRole("button", { name: "Add expense" }).click();
 }
 
-module.exports = { uniqueUser, signUp, createGroup, addExpense, accountMenu, logOut, logIn };
+// Members and invites are on a group's second tab.
+async function openMembers(page) {
+  await page.getByRole("tab", { name: /Members/ }).click();
+}
+
+module.exports = { uniqueUser, signUp, createGroup, addExpense, openMembers, accountMenu, logOut, logIn };

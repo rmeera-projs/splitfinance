@@ -3,6 +3,14 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] A calmer group page - it opens on an Expenses tab, with who's in the
+  group, adding people and invite links on a Members tab beside it, so the
+  sidebar fits on screen again. Search and filters sit behind a Filter
+  button; closing them keeps them on, and the list still says how many
+  expenses it's showing. Both tabs stay loaded, so switching doesn't lose a
+  half-typed expense or a new invite link (which can't be shown twice). A
+  group with only you in it points you to adding people. On a phone the
+  spending charts now come after the expenses instead of before the form
 - [x] A new look - expenses are rows with a category icon, who paid, the date
   (never shown before) and a right-aligned amount, grouped by month, with
   category, edit and delete behind a "..." button. People get a coloured

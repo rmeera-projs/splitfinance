@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { SlidersHorizontal } from "lucide-react";
 import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import InsightsPanel from "../components/InsightsPanel";
 import ReceiptItemSplitter from "../components/ReceiptItemSplitter";
-import InviteLinkPanel from "../components/InviteLinkPanel";
-import MemberChip from "../components/MemberChip";
+import GroupMembersPanel from "../components/GroupMembersPanel";
+import ExpenseFilters from "../components/ExpenseFilters";
+import Tabs from "../components/Tabs";
 import Avatar from "../components/Avatar";
 import ExpenseRow from "../components/ExpenseRow";
-import { useFriends } from "../hooks/useFriends";
 import { getSocket } from "../realtime/socket";
 import { parseAmountToCents, formatCents, centsToInputValue, splitEvenly } from "../utils/money";
 import { EMPTY_FILTERS, filterExpenses, hasActiveFilters } from "../utils/expenseFilters";
@@ -88,10 +89,9 @@ export default function GroupPage() {
   // ignore them: a filter that shrank "who owes whom" would show someone
   // owing less than they really do.
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const [memberIdentifiers, setMemberIdentifiers] = useState("");
-  const [memberError, setMemberError] = useState("");
-  const friends = useFriends();
+  const [tab, setTab] = useState("expenses"); // "expenses" | "members"
 
   // Set when a socket "group-activity" event arrives for this group from
   // someone else - shown as a dismissable banner naming what changed. The
@@ -458,45 +458,6 @@ export default function GroupPage() {
     }
   }
 
-  // Same comma/newline-separated pattern as creating a group (DashboardPage) -
-  // only emails/usernames that already belong to a registered user get
-  // added, and any that don't (or that are already members) are reported
-  // back and skipped.
-  async function handleAddMembers(e) {
-    e.preventDefault();
-    setMemberError("");
-    const identifiers = memberIdentifiers
-      .split(/[,\n]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (identifiers.length === 0) return;
-
-    try {
-      const { data } = await api.post(`/groups/${id}/members`, { memberIdentifiers: identifiers });
-      setMemberIdentifiers("");
-      if (data.unmatchedIdentifiers?.length) {
-        setMemberError(
-          `Added, but these don't match an account so weren't added: ${data.unmatchedIdentifiers.join(", ")}`
-        );
-      }
-      fetchGroup();
-    } catch (err) {
-      setMemberError(err.response?.data?.error || "Failed to add member");
-    }
-  }
-
-  // A friend is added the same way as a typed username - the server's
-  // addMembers checks membership and finalization exactly as it does there.
-  async function handleAddFriend(friend) {
-    setMemberError("");
-    try {
-      await api.post(`/groups/${id}/members`, { memberIdentifiers: [friend.username] });
-      fetchGroup();
-    } catch (err) {
-      setMemberError(err.response?.data?.error || `Couldn't add ${friend.name}`);
-    }
-  }
-
   async function handleToggleFinalize() {
     const finalized = !group.isFinalized;
     const message = finalized
@@ -517,14 +478,9 @@ export default function GroupPage() {
 
   if (!group) return null;
 
-  // Friends who aren't in this group yet, offered as one-click adds.
-  const memberIds = new Set(group.members.map((m) => m.user.id));
-  const addableFriends = friends.friends.filter((f) => !memberIds.has(f.user.id));
-
   const visibleExpenses = filterExpenses(group.expenses, filters);
   const filtering = hasActiveFilters(filters);
   const visibleTotal = visibleExpenses.reduce((sum, exp) => sum + exp.amount, 0);
-  const setFilter = (key) => (e) => setFilters((current) => ({ ...current, [key]: e.target.value }));
 
   return (
     <div className="animate-rise max-w-6xl mx-auto p-6">
@@ -573,19 +529,41 @@ export default function GroupPage() {
         </div>
       )}
 
+      <Tabs
+        label="Group sections"
+        tabs={[
+          { id: "expenses", label: "Expenses" },
+          { id: "members", label: "Members", count: group.members.length },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
+
+      {/* Both panels stay mounted and the other one is only hidden: an invite
+          link can't be shown again once it's gone, and a half-typed expense
+          shouldn't be lost to a look at who's in the group. */}
       {/* Two columns once there is room for them: the things you do (add an
           expense, read the feed) take the width, and the things you check
-          (who owes whom, spending, who is here) sit alongside instead of
+          (who owes whom, spending) sit alongside instead of
           pushing the feed down the page. Below `lg` it collapses back to a
-          single column. */}
-      <div className="lg:grid lg:grid-cols-3 lg:gap-8 lg:items-start">
-        {/* First in the DOM so a phone stacks balances above the form and the
-            feed - the answer you opened the group for, before the work. On a
-            wide screen `lg:order-2` moves it to the right-hand column. The
-            max-height keeps a long member list from pinning open past the
-            bottom of the screen. */}
-        <aside className="lg:order-2 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
-          <section className="mb-8">
+          single column.
+
+          The layout classes come off with the tab, or they would win over
+          `hidden` and show it anyway. */}
+      <div
+        role="tabpanel"
+        id="panel-expenses"
+        aria-labelledby="tab-expenses"
+        hidden={tab !== "expenses"}
+        className={tab === "expenses" ? "flex flex-col lg:grid lg:grid-cols-3 lg:gap-8 lg:items-start" : undefined}
+      >
+        {/* On a wide screen this is the right-hand column, and the max-height
+            keeps a long list of balances from pinning open past the bottom of
+            the screen. On a phone `contents` dissolves it, so its two sections
+            can sit either side of the main column: balances first (the answer
+            you opened the group for), then the work, then the charts. */}
+        <aside className="contents lg:block lg:order-2 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+          <section className="order-1 mb-8">
             <h2 className="font-semibold mb-2">Balances</h2>
             {group.balances.length === 0 && (
               <p className="text-sm text-gray-500">Everyone is settled up 🎉</p>
@@ -647,7 +625,7 @@ export default function GroupPage() {
             </ul>
           </section>
 
-          <section className="mb-8">
+          <section className="order-3 mb-8">
             <h2 className="font-semibold mb-2">Insights</h2>
             <InsightsPanel
               items={group.expenses.map((exp) => ({
@@ -662,64 +640,21 @@ export default function GroupPage() {
               stacked
             />
           </section>
-
-          <section className="mb-8">
-            <h2 className="font-semibold mb-2">Members</h2>
-            <ul className="flex flex-wrap gap-2 mb-3">
-              {group.members.map((m) => (
-                <MemberChip
-                  key={m.user.id}
-                  member={m.user}
-                  isMe={m.user.id === user.id}
-                  // Not in a demo sandbox: it's deleted after 24 hours.
-                  friends={group.isDemo ? null : friends}
-                />
-              ))}
-            </ul>
-            {group.isFinalized ? (
-              <p className="text-sm text-gray-500">
-                This group is finalized. Reopen it to add members.
-              </p>
-            ) : (
-              <form onSubmit={handleAddMembers} className="flex gap-2">
-                <input
-                  className="flex-1 min-w-0 border rounded px-3 py-2 text-sm"
-                  placeholder="Add by email or username, comma separated (must already have an account)"
-                  value={memberIdentifiers}
-                  onChange={(e) => setMemberIdentifiers(e.target.value)}
-                />
-                <button className="text-sm bg-white border px-3 py-2 rounded hover:bg-gray-100">
-                  Add
-                </button>
-              </form>
-            )}
-            {!group.isFinalized && !group.isDemo && addableFriends.length > 0 && (
-              <div className="mt-3">
-                <p className="text-xs text-gray-500 mb-1">Add a friend</p>
-                <div className="flex flex-wrap gap-2">
-                  {addableFriends.map(({ user: friend }) => (
-                    <button
-                      key={friend.id}
-                      type="button"
-                      onClick={() => handleAddFriend(friend)}
-                      className="text-sm bg-white border border-dashed rounded-full px-3 py-1 hover:bg-gray-100"
-                    >
-                      + {friend.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {/* Not offered in a demo sandbox: it's deleted after 24 hours,
-                and the server refuses links for it anyway. */}
-            {!group.isFinalized && !group.isDemo && (
-              <InviteLinkPanel groupId={group.id} groupName={group.name} />
-            )}
-            {memberError && <p className="text-sm text-red-600 mt-2">{memberError}</p>}
-          </section>
         </aside>
 
-        <div className="lg:order-1 lg:col-span-2">
+        <div className="order-2 mb-8 lg:order-1 lg:mb-0 lg:col-span-2">
+          {group.members.length === 1 && !group.isFinalized && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-2 bg-white border rounded-xl shadow-sm p-3 text-sm">
+              <span>It&apos;s just you here so far.</span>
+              <button
+                type="button"
+                onClick={() => setTab("members")}
+                className="text-emerald-700 font-medium hover:underline"
+              >
+                Add people
+              </button>
+            </div>
+          )}
           <section className="mb-8">
             <h2 className="font-semibold mb-2">Add expense</h2>
             {group.isFinalized ? (
@@ -882,81 +817,51 @@ export default function GroupPage() {
           </section>
 
           <section>
-            <h2 className="font-semibold mb-2">Activity</h2>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h2 className="font-semibold">Activity</h2>
+              {group.expenses.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  aria-expanded={filtersOpen}
+                  aria-controls="expense-filters"
+                  className={`inline-flex items-center gap-1.5 text-sm border px-3 py-1 rounded ${
+                    filtering
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100"
+                      : "bg-white hover:bg-gray-100"
+                  }`}
+                >
+                  <SlidersHorizontal size={14} aria-hidden="true" />
+                  Filter
+                </button>
+              )}
+            </div>
 
-            {group.expenses.length > 0 && (
-              <div className="bg-white border rounded-xl shadow-sm p-3 mb-5 space-y-2 text-sm" role="search">
-                <input
-                  className="w-full border rounded px-2 py-1"
-                  placeholder="Search expenses"
-                  aria-label="Search expenses"
-                  value={filters.text}
-                  onChange={setFilter("text")}
-                />
-                <div className="flex flex-wrap gap-2 items-center">
-                  <select
-                    className="border rounded px-2 py-1"
-                    aria-label="Filter by category"
-                    value={filters.category}
-                    onChange={setFilter("category")}
-                  >
-                    <option value="">All categories</option>
-                    {categories.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="border rounded px-2 py-1"
-                    aria-label="Filter by payer"
-                    value={filters.payerId}
-                    onChange={setFilter("payerId")}
-                  >
-                    <option value="">Anyone paid</option>
-                    {group.members.map((m) => (
-                      <option key={m.user.id} value={String(m.user.id)}>
-                        {m.user.name}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="flex items-center gap-1 text-xs text-gray-600">
-                    From
-                    <input
-                      type="date"
-                      className="border rounded px-2 py-1 text-sm"
-                      aria-label="From date"
-                      value={filters.from}
-                      onChange={setFilter("from")}
-                    />
-                  </label>
-                  <label className="flex items-center gap-1 text-xs text-gray-600">
-                    To
-                    <input
-                      type="date"
-                      className="border rounded px-2 py-1 text-sm"
-                      aria-label="To date"
-                      value={filters.to}
-                      onChange={setFilter("to")}
-                    />
-                  </label>
-                  {filtering && (
-                    <button
-                      type="button"
-                      onClick={() => setFilters(EMPTY_FILTERS)}
-                      className="text-xs text-emerald-600 hover:underline"
-                    >
-                      Clear filters
-                    </button>
-                  )}
-                </div>
-                {filtering && (
-                  <p className="text-xs text-gray-600" aria-live="polite">
-                    Showing {visibleExpenses.length} of {group.expenses.length}{" "}
-                    {group.expenses.length === 1 ? "expense" : "expenses"} · ${formatCents(visibleTotal)}
-                  </p>
-                )}
-              </div>
+            {group.expenses.length > 0 && filtersOpen && (
+              <ExpenseFilters
+                filters={filters}
+                onChange={setFilters}
+                categories={categories}
+                members={group.members.map((m) => m.user)}
+              />
+            )}
+
+            {/* Outside the part that closes, so a list that's missing expenses
+                always says why. */}
+            {filtering && (
+              <p className="flex items-center gap-3 text-xs text-gray-600 mb-3">
+                <span aria-live="polite">
+                  Showing {visibleExpenses.length} of {group.expenses.length}{" "}
+                  {group.expenses.length === 1 ? "expense" : "expenses"} · ${formatCents(visibleTotal)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFilters(EMPTY_FILTERS)}
+                  className="text-emerald-600 hover:underline"
+                >
+                  Clear filters
+                </button>
+              </p>
             )}
 
             {filtering && visibleExpenses.length === 0 && (
@@ -1071,6 +976,10 @@ export default function GroupPage() {
             ))}
           </section>
         </div>
+      </div>
+
+      <div role="tabpanel" id="panel-members" aria-labelledby="tab-members" hidden={tab !== "members"}>
+        <GroupMembersPanel group={group} currentUserId={user.id} onChanged={fetchGroup} />
       </div>
     </div>
   );
