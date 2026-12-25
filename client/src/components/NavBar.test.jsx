@@ -116,3 +116,11 @@ describe("NavBar - Friends link", () => {
   });
 });
 
+describe("NavBar - main links", () => {
+  test("links to groups and balances, for demo accounts too", () => {
+    useAuth.mockReturnValue({ user: { name: "Demo User", isDemo: true }, logout: vi.fn() });
+    renderNavBar();
+    expect(screen.getByRole("link", { name: "Groups" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Balances" })).toHaveAttribute("href", "/balances");
+  });
+});

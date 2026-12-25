@@ -3,6 +3,11 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] A tidier home page - home now shows just what you're owed and what you
+  owe in total, your groups as cards, and a New group box. The per-person
+  breakdown, spending charts and the "ask about your balances" assistant
+  moved to their own Balances page, and the nav bar gained Groups and
+  Balances links that mark the page you're on
 - [x] Friends - tap a member's name on a group page to send a friend
   request, or share your friend link with someone you don't share a group
   with (it works for 7 days and survives signing up, like an invite link).

@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useFriends } from "../hooks/useFriends";
+
+// The page you're on is marked, so the bar doubles as "where am I".
+function navLinkClass({ isActive }) {
+  return `text-sm font-medium ${
+    isActive ? "text-emerald-700" : "text-gray-700 hover:text-gray-900"
+  }`;
+}
 
 // Persistent top bar for every protected page (see App.jsx's ProtectedRoute) -
 // the app's one main menu, rather than each page inventing its own
@@ -30,12 +37,19 @@ export default function NavBar() {
       <div className="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2 font-bold text-emerald-700">
           <img src="/splitfinance-logo-nav.png" alt="" className="w-8 h-8 rounded-lg" />
-          SplitFinance
+          {/* The logo alone on a phone, so the links still fit on one line. */}
+          <span className="hidden sm:inline">SplitFinance</span>
         </Link>
 
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-4 sm:gap-5">
+        <NavLink to="/" end className={navLinkClass}>
+          Groups
+        </NavLink>
+        <NavLink to="/balances" className={navLinkClass}>
+          Balances
+        </NavLink>
         {friendsEnabled && (
-          <Link to="/friends" className="text-sm font-medium text-gray-700 hover:text-gray-900">
+          <NavLink to="/friends" className={navLinkClass}>
             Friends
             {incoming.length > 0 && (
               <span
@@ -45,14 +59,15 @@ export default function NavBar() {
                 {incoming.length}
               </span>
             )}
-          </Link>
+          </NavLink>
         )}
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((open) => !open)}
             className="flex items-center gap-1 text-sm font-medium text-gray-700 hover:text-gray-900"
           >
-            {user?.name}
+            {/* Truncated on a phone, or a long name pushes the links off. */}
+            <span className="truncate max-w-24 sm:max-w-none">{user?.name}</span>
             <span aria-hidden="true">▾</span>
           </button>
 

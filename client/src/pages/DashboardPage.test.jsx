@@ -77,19 +77,16 @@ describe("DashboardPage", () => {
     expect(await screen.findByText(/no groups yet/i)).toBeInTheDocument();
   });
 
-  test("shows the personal spending breakdown fetched from /insights", async () => {
-    mockApiGet({
-      groups: [],
-      insightItems: [
-        { amount: 12, category: "Food & Drink", date: "2026-01-05", groupId: 1, groupName: "Roommates" },
-      ],
-    });
+  // Spending, the per-person breakdown and the assistant moved to the
+  // Balances page; home stays a glance.
+  test("leaves spending and the assistant to the Balances page", async () => {
+    mockApiGet({ groups: [] });
 
     renderDashboard();
+    await screen.findByText(/no groups yet/i);
 
-    expect(await screen.findByText("Your Spending")).toBeInTheDocument();
-    expect(screen.getByText("Roommates")).toBeInTheDocument();
-    expect(screen.getByText("Food & Drink")).toBeInTheDocument();
+    expect(api.get).not.toHaveBeenCalledWith("/insights");
+    expect(screen.queryByLabelText("Ask the assistant")).not.toBeInTheDocument();
   });
 
   test("creates a group with invited emails/usernames and refreshes the list", async () => {
@@ -133,21 +130,30 @@ describe("DashboardPage", () => {
 });
 
 describe("DashboardPage - balances", () => {
-  test("shows per-person balances from the server", async () => {
+  test("shows only the two totals, with a link to the detail", async () => {
     mockApiGet({
       groups: [],
       balances: {
         totalOwedToYou: 2500,
-        totalYouOwe: 0,
-        people: [{ user: { id: 2, name: "Bob", username: "bob" }, net: 2500, groups: [{ id: 7, name: "Trip", amount: 2500 }] }],
+        totalYouOwe: 1050,
+        people: [{ user: { id: 2, name: "Bob", username: "bob" }, net: 1450, groups: [{ id: 7, name: "Trip", amount: 1450 }] }],
       },
     });
 
     renderDashboard();
 
-    expect(await screen.findByRole("heading", { name: "Balances" })).toBeInTheDocument();
-    expect(screen.getByText("Bob")).toBeInTheDocument();
-    expect(api.get).toHaveBeenCalledWith("/users/me/balances");
+    expect(await screen.findByText("$25.00")).toBeInTheDocument();
+    expect(screen.getByText("$10.50")).toBeInTheDocument();
+    expect(screen.queryByText("Bob")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /See balances & spending/ })).toHaveAttribute("href", "/balances");
+  });
+
+  test("says so when everything is settled", async () => {
+    mockApiGet({ groups: [] });
+
+    renderDashboard();
+
+    expect(await screen.findByText(/all settled up/i)).toBeInTheDocument();
   });
 
   // A failed request must not render as "all settled up" - that would be a
@@ -158,7 +164,7 @@ describe("DashboardPage - balances", () => {
     renderDashboard();
     await screen.findByText(/no groups yet/i);
 
-    expect(screen.queryByRole("heading", { name: "Balances" })).not.toBeInTheDocument();
+    expect(screen.queryByText("You owe")).not.toBeInTheDocument();
     expect(screen.queryByText(/settled up/i)).not.toBeInTheDocument();
   });
 });

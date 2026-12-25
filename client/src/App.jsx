@@ -10,6 +10,7 @@ import VerifyEmailPage from "./pages/VerifyEmailPage";
 import JoinPage from "./pages/JoinPage";
 import FriendLinkPage from "./pages/FriendLinkPage";
 import FriendsPage from "./pages/FriendsPage";
+import BalancesPage from "./pages/BalancesPage";
 import DashboardPage from "./pages/DashboardPage";
 import GroupPage from "./pages/GroupPage";
 import AccountPage from "./pages/AccountPage";
@@ -57,6 +58,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <GroupPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/balances"
+        element={
+          <ProtectedRoute>
+            <BalancesPage />
           </ProtectedRoute>
         }
       />

@@ -123,7 +123,7 @@ Cohere vision model and gets back the merchant, the total and the line items:
 
 ### Balances & Spending Assistant
 
-A chat box on the dashboard, backed by `POST /api/assistant/ask` and
+A chat box on the Balances page, backed by `POST /api/assistant/ask` and
 [`assistantService.js`](../server/src/services/assistantService.js) - a genuine
 tool-calling agent (Cohere's v2 chat API) rather than a single completion:
 
@@ -145,8 +145,8 @@ tool-calling agent (Cohere's v2 chat API) rather than a single completion:
 
 ## 📊 Spending Insights
 
-Both `GroupPage` (one group's expenses, broken down by member) and the
-dashboard (your own share of spending across every group you're in, broken
+Both `GroupPage` (one group's expenses, broken down by member) and
+`BalancesPage` (your own share of spending across every group you're in, broken
 down by group) share one [`InsightsPanel`](../client/src/components/InsightsPanel.jsx)
 component and one [aggregation utility](../client/src/utils/insights.js):
 
@@ -155,7 +155,7 @@ component and one [aggregation utility](../client/src/utils/insights.js):
   volumes involved (one group's or one person's expenses) are small enough
   that this is simpler than building server-side grouping queries, and it
   lets the time-bucket toggle switch **instantly with no refetch**
-- The personal dashboard view is backed by one new endpoint,
+- The personal view is backed by one new endpoint,
   `GET /api/insights`, which flattens the current user's own expense-split
   shares across every group they belong to
 - Time buckets (day/week/month, user-selectable) are computed against the

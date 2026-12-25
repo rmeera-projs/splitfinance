@@ -117,11 +117,11 @@ test("records a partial settlement and leaves the remainder owing", async ({ pag
   await expect(page.getByText(/Everyone is settled up/)).toHaveCount(0);
 });
 
-// The dashboard answers "who do I owe" across every group without opening
-// each one. Both sides are checked because the sign is the easiest thing to
+// The Balances page answers "who do I owe" across every group without
+// opening each one, and home shows the totals. Both sides are checked because the sign is the easiest thing to
 // get backwards, and backwards means telling someone they're owed money
 // they actually owe.
-test("shows per-person balances on the dashboard for both people", async ({ page, browser }) => {
+test("shows per-person balances across groups for both people", async ({ page, browser }) => {
   const friend = uniqueUser("friend");
   const friendContext = await browser.newContext();
   const friendPage = await friendContext.newPage();
@@ -134,14 +134,15 @@ test("shows per-person balances on the dashboard for both people", async ({ page
   await addExpense(page, "Farmers market haul", "30");
   await expect(page.getByText("Farmers market haul")).toBeVisible();
 
+  // Home has just the totals, and the way to the detail.
   await page.goto("/");
-  // exact: the default is a case-insensitive substring match, which also
-  // matches the assistant's "Ask about your balances" heading.
-  await expect(page.getByRole("heading", { name: "Balances", exact: true })).toBeVisible();
+  await expect(page.getByText("$15.00")).toBeVisible();
+  await page.getByRole("link", { name: /See balances & spending/ }).click();
+  await page.waitForURL("/balances");
   await expect(page.getByText(/owes you \$15\.00/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Balances Club" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Balances Club" })).toBeVisible();
 
-  await friendPage.goto("/");
+  await friendPage.goto("/balances");
   await expect(friendPage.getByText(me.name, { exact: true })).toBeVisible();
   await expect(friendPage.getByText(/you owe \$15\.00/)).toBeVisible();
 
@@ -282,6 +283,7 @@ test("an unconfirmed account can split expenses but not use the AI parser", asyn
 // checked by assistantService.test.js's mocked-model unit tests.
 test("the assistant chat gates on a confirmed email, just like the AI parser", async ({ page }) => {
   await signUp(page);
+  await page.getByRole("navigation").getByRole("link", { name: "Balances" }).click();
 
   await page.getByLabel("Ask the assistant").fill("who do I owe?");
   await page.getByRole("button", { name: "Ask" }).click();
@@ -381,12 +383,9 @@ test("trying the demo drops a fresh visitor straight onto a seeded dashboard", a
 
   await page.waitForURL("/");
   await expect(page.getByRole("heading", { name: "Hi, Demo User" })).toBeVisible();
-  // .last(): the balances panel above the group list also links to "Ski
-  // Trip" once per outstanding balance, so an unqualified match is
-  // ambiguous once both have loaded. The group card itself is last.
-  await expect(page.getByRole("link", { name: /Ski Trip/ }).last()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Ski Trip/ })).toBeVisible();
 
-  await page.getByRole("link", { name: /Ski Trip/ }).last().click();
+  await page.getByRole("link", { name: /Ski Trip/ }).click();
   await expect(page.getByText("Cabin rental")).toBeVisible();
   await expect(page.getByText(/owes/).first()).toBeVisible();
 
@@ -432,12 +431,8 @@ test("two visitors trying the demo at once get independent sandboxes", async ({ 
   ]);
   await Promise.all([pageA.waitForURL("/"), pageB.waitForURL("/")]);
 
-  // .last(): the balances panel above the group list also links to "Ski
-  // Trip" once per outstanding balance (two here - Alex and Jordan both
-  // owe the demo user), so an unqualified match is ambiguous. The group
-  // card itself is the last "Ski Trip" link on the page.
-  await pageA.getByRole("link", { name: /Ski Trip/ }).last().click();
-  await pageB.getByRole("link", { name: /Ski Trip/ }).last().click();
+  await pageA.getByRole("link", { name: /Ski Trip/ }).click();
+  await pageB.getByRole("link", { name: /Ski Trip/ }).click();
 
   const memberList = (page) => page.locator("h2", { hasText: "Members" }).locator("+ ul li");
   const membersA = await memberList(pageA).allTextContents();

@@ -19,10 +19,27 @@ function describe(amount) {
   return { text: "even", tone: "text-gray-500" };
 }
 
+// The two headline figures, on their own: the home page shows just these,
+// the Balances page shows them above the per-person breakdown.
+export function BalanceTotals({ balances }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="bg-white border rounded-xl p-4">
+        <p className="text-sm text-gray-500">{"You're owed"}</p>
+        <p className="text-2xl font-semibold text-emerald-700">${formatCents(balances.totalOwedToYou)}</p>
+      </div>
+      <div className="bg-white border rounded-xl p-4">
+        <p className="text-sm text-gray-500">You owe</p>
+        <p className="text-2xl font-semibold text-red-700">${formatCents(balances.totalYouOwe)}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function BalancesPanel({ balances }) {
   if (!balances) return null;
 
-  const { totalOwedToYou, totalYouOwe, people } = balances;
+  const { people } = balances;
 
   if (people.length === 0) {
     return <p className="text-sm text-gray-500">{"You're all settled up with everyone 🎉"}</p>;
@@ -30,16 +47,7 @@ export default function BalancesPanel({ balances }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="bg-white border rounded-lg p-3">
-          <p className="text-xs text-gray-500">{"You're owed"}</p>
-          <p className="text-lg font-semibold text-emerald-700">${formatCents(totalOwedToYou)}</p>
-        </div>
-        <div className="bg-white border rounded-lg p-3">
-          <p className="text-xs text-gray-500">You owe</p>
-          <p className="text-lg font-semibold text-red-700">${formatCents(totalYouOwe)}</p>
-        </div>
-      </div>
+      <BalanceTotals balances={balances} />
 
       <ul className="space-y-2">
         {people.map((person) => {

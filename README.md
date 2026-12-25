@@ -10,9 +10,17 @@ payments.
 React (Vite) · Node/Express · PostgreSQL + Prisma · Socket.IO · Cohere ·
 Docker · Terraform on AWS EC2 · GitHub Actions CI/CD
 
-![The SplitFinance dashboard: what you're owed and what you owe, per person
-across all your groups, above per-category and per-group spending
-breakdowns](docs/screenshots/dashboard.png)
+![The Balances page: what you're owed and what you owe, per person across
+all your groups, above per-category and per-group spending breakdowns, with
+the assistant alongside](docs/screenshots/balances.png)
+
+<details>
+<summary><b>Home</b> — your totals, your groups, and making a new one</summary>
+
+![The home page: what you're owed and what you owe in total, the group
+list, and the new-group form](docs/screenshots/dashboard.png)
+
+</details>
 
 <details>
 <summary><b>A group in detail</b> — balances, AI-categorised insights, and the add-expense form</summary>
@@ -107,11 +115,11 @@ matching section below.
   each item, with tax and tip spread in proportion to what each person
   ordered, and fills the add-expense form for you to review
 - **Balances & Spending Assistant** — ask "who do I owe the most?" or "how
-  much did I spend on food this month?" in a chat box on the dashboard; a
+  much did I spend on food this month?" in a chat box on the Balances page; a
   tool-calling agent answers from your own balances and spending, read-only
-- **Balances** — real-time "who owes whom" view per group, plus a
-  dashboard rollup of what you owe and are owed by each person across all
-  your groups, netted across groups with a per-group breakdown linking to
+- **Balances** — real-time "who owes whom" view per group, your totals on
+  the home page, and a Balances page with what you owe and are owed by each
+  person across all your groups, netted across groups with a per-group breakdown linking to
   where each balance can be settled
 - **Debt Simplification** — a graph-reduction algorithm that collapses a tangled
   web of IOUs into at most n−1 transactions for an n-person group
@@ -308,7 +316,7 @@ use it.
 
 ## 🧪 Testing
 
-823 tests across three layers - a fast mocked layer for logic, a real-database
+829 tests across three layers - a fast mocked layer for logic, a real-database
 layer for everything mocks structurally can't prove, and a browser layer for
 the flows a user actually performs. What each layer catches (with examples) and
 full setup instructions for integration/e2e are in
@@ -316,14 +324,14 @@ full setup instructions for integration/e2e are in
 
 | Layer | Count | What's real | Line coverage |
 |---|---|---|---|
-| Unit | 683 (381 backend, 302 frontend) | the Express app, React components | 91.3% backend, 91.3% frontend |
+| Unit | 689 (381 backend, 308 frontend) | the Express app, React components | 91.3% backend, 91.4% frontend |
 | Integration | 116 | Postgres, Prisma, migrations, the whole request path | 70.3% |
 | End-to-end | 24 | everything — real browser, real API, real database | — |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
 cd server && npm test        # 381 (Jest + Supertest, Prisma mocked)
-cd client && npm test        # 302 (Vitest + React Testing Library)
+cd client && npm test        # 308 (Vitest + React Testing Library)
 npm run test:coverage        # either project, with a coverage report
 ```
 

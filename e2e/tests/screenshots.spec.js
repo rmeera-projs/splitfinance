@@ -43,7 +43,7 @@ async function signUpOrLogIn(page, user) {
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test("capture dashboard and group views", async ({ page, browser }) => {
+test("capture dashboard, balances and group views", async ({ page, browser }) => {
   const jordanContext = await browser.newContext();
   await signUpOrLogIn(await jordanContext.newPage(), JORDAN);
   await jordanContext.close();
@@ -80,13 +80,17 @@ test("capture dashboard and group views", async ({ page, browser }) => {
   await expect(page.getByText("October internet")).toBeVisible();
 
   await page.goto("/");
-  // .first(): the balances panel links to the group as well as the group
-  // card below it, so an unqualified match is ambiguous once a balance has
-  // loaded - and racy before it has.
-  await expect(page.getByRole("link", { name: /Barcelona Trip/ }).first()).toBeVisible();
-  // Tall enough for the whole dashboard now that it is two columns - a
-  // viewport shot rather than fullPage, so this height is what decides
-  // whether the last group card is cut in half.
-  await page.setViewportSize({ width: 1280, height: 760 });
+  await expect(page.getByRole("link", { name: /Barcelona Trip/ })).toBeVisible();
+  await expect(page.getByText("You owe", { exact: true })).toBeVisible();
+  // Home is short now - totals, groups, the new-group box - so a viewport
+  // shot just tall enough for it, rather than a page of empty space.
+  await page.setViewportSize({ width: 1280, height: 600 });
   await page.screenshot({ path: path.join(OUT_DIR, "dashboard.png") });
+
+  // fullPage still grows to fit; this just trims the empty space below.
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await page.goto("/balances");
+  await expect(page.getByText(/owes you/).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: path.join(OUT_DIR, "balances.png"), fullPage: true });
 });
