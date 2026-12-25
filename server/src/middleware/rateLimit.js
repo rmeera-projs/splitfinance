@@ -118,4 +118,20 @@ const assistantRateLimitPerUser = rateLimit({
 
 const assistantRateLimit = [...aiRateLimit, assistantRateLimitPerUser];
 
-module.exports = { authRateLimit, aiRateLimit, assistantRateLimit };
+// The invite-link endpoints (see inviteController.js). Not what stops
+// someone guessing a link - a 256-bit token is out of reach at any rate -
+// but the preview is public and costs a database lookup per call, so one
+// address can't hammer it, or mint links in a loop. 30 per 15 minutes is
+// far more than a person opening and accepting a few invites needs.
+// Skipped under Jest like the others.
+const inviteRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.INVITE_RATE_LIMIT_MAX) || 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
+  message: { error: "Too many invite requests - please try again later." },
+  handler: limitHandler("invite"),
+});
+
+module.exports = { authRateLimit, aiRateLimit, assistantRateLimit, inviteRateLimit };

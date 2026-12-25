@@ -1,10 +1,19 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { safeNextPath, nextQuery } from "../utils/safeNext";
+
+const INVITE_HINT = "Log in to accept your invite.";
 
 export default function LoginPage() {
   const { login, demoLogin } = useAuth();
   const navigate = useNavigate();
+  // Where to go afterwards - an invite link sends people here with
+  // ?next=/join/..., and only a path on this site is ever followed (see
+  // utils/safeNext.js for why).
+  const [searchParams] = useSearchParams();
+  const next = safeNextPath(searchParams.get("next"));
+  const fromInvite = next.startsWith("/join/");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -15,7 +24,7 @@ export default function LoginPage() {
     setError("");
     try {
       await login(email, password);
-      navigate("/");
+      navigate(next);
     } catch (err) {
       setError(err.response?.data?.error || "Login failed");
     }
@@ -40,6 +49,11 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="w-full max-w-sm bg-white p-8 rounded-xl shadow">
         <h1 className="text-2xl font-bold mb-6 text-center">SplitFinance</h1>
+        {fromInvite && (
+          <p className="text-sm text-center text-gray-600 -mt-3 mb-5">
+            {INVITE_HINT}
+          </p>
+        )}
         <div className="space-y-4">
           <input
             className="w-full border rounded px-3 py-2"
@@ -63,18 +77,22 @@ export default function LoginPage() {
             Log in
           </button>
         </div>
-        <div className="flex items-center gap-3 my-4">
-          <div className="flex-1 h-px bg-gray-200" />
-          <span className="text-xs text-gray-400 uppercase">or</span>
-          <div className="flex-1 h-px bg-gray-200" />
-        </div>
-        <button
-          onClick={handleDemo}
-          disabled={demoLoading}
-          className="w-full border border-emerald-600 text-emerald-700 rounded py-2 font-medium hover:bg-emerald-50 disabled:opacity-50"
-        >
-          {demoLoading ? "Setting up your demo…" : "Try the demo - no signup required"}
-        </button>
+        {!fromInvite && (
+          <>
+            <div className="flex items-center gap-3 my-4">
+              <div className="flex-1 h-px bg-gray-200" />
+              <span className="text-xs text-gray-400 uppercase">or</span>
+              <div className="flex-1 h-px bg-gray-200" />
+            </div>
+            <button
+              onClick={handleDemo}
+              disabled={demoLoading}
+              className="w-full border border-emerald-600 text-emerald-700 rounded py-2 font-medium hover:bg-emerald-50 disabled:opacity-50"
+            >
+              {demoLoading ? "Setting up your demo…" : "Try the demo - no signup required"}
+            </button>
+          </>
+        )}
         <p className="text-sm text-center mt-4">
           <Link to="/forgot-password" className="text-emerald-600 font-medium">
             Forgot password?
@@ -82,7 +100,7 @@ export default function LoginPage() {
         </p>
         <p className="text-sm text-center mt-2">
           No account?{" "}
-          <Link to="/signup" className="text-emerald-600 font-medium">
+          <Link to={`/signup${nextQuery(next)}`} className="text-emerald-600 font-medium">
             Sign up
           </Link>
         </p>

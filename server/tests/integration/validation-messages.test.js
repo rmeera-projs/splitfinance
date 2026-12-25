@@ -30,6 +30,8 @@ describe("validation errors are worded for people", () => {
     ["forgot password with no email", "post", "/api/auth/forgot-password", {}, false],
     ["reset with a short password", "post", "/api/auth/reset-password", { token: "t", newPassword: "x" }, false],
     ["verify email with no token", "post", "/api/auth/verify-email", {}, false],
+    ["invite preview with no token", "post", "/api/invites/preview", {}, false],
+    ["invite accept with no token", "post", "/api/invites/accept", {}, true],
     ["profile update with nothing", "patch", "/api/users/me", {}, true],
     ["profile update with a bad username", "patch", "/api/users/me", { username: "no spaces!" }, true],
     ["password change too short", "patch", "/api/users/me/password", { currentPassword: "x", newPassword: "y" }, true],

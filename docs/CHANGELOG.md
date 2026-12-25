@@ -3,6 +3,18 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] Invite links - a member makes a link from the group page and shares it
+  through the phone's own share sheet, or copies it and uses the WhatsApp,
+  Messages, Telegram or email shortcuts. A friend with no account opens it,
+  signs up, lands back on the invite (only ever on a path on this site, so
+  the login page can't be used as an open redirect) and joins with one click.
+  Links last 7 days and admit up to 20 people, enforced by a conditional
+  update so two people taking the last place at once can't both get in, and
+  any member can turn all of a group's links off. Only a hash of each token
+  is stored, and the token travels in request bodies rather than URLs,
+  because paths end up in the security log. Demo accounts and sandboxes are
+  kept out entirely, since the 24-hour cleanup would otherwise delete a real
+  person's expenses
 - [x] Test coverage reporting - every CI run posts line, branch and function
   coverage for the backend unit, backend integration and frontend suites to
   its summary page, with the files that have the most uncovered lines, and

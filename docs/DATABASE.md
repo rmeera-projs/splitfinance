@@ -4,7 +4,7 @@ Schema, the cents-as-integers rule, and how migrations roll back. See the main [
 
 ## Data Model
 
-8 tables:
+9 tables:
 
 ```
 users                  (id, name, username, email, password_hash, token_version, is_admin, is_demo, created_at)
@@ -15,12 +15,17 @@ expense_splits         (id, expense_id, user_id, amount_owed¹)
 settlements            (id, group_id, from_user, to_user, amount¹, date, created_at)
 password_reset_tokens  (id, user_id, token_hash, expires_at, used_at, created_at)
 email_verification_tokens (id, user_id, token_hash, expires_at, used_at, created_at)
+group_invites          (id, group_id, created_by, token_hash, expires_at, max_uses, use_count, revoked_at, created_at)
 ```
 
 ¹ `INTEGER`, holding **cents** rather than dollars — see Money below.
 
 `users.email_verified_at` is `NULL` until the address is confirmed. It gates
 the Cohere-backed features only — see [SECURITY.md](SECURITY.md).
+
+`group_invites` holds a SHA-256 hash of each invite link's token, never the
+token itself, and cascades with its group - see
+[Invite Links](ARCHITECTURE.md#-invite-links) in ARCHITECTURE.md.
 
 See `server/prisma/schema.prisma` for the full schema.
 

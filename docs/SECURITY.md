@@ -151,6 +151,18 @@ review once the app was live on a real domain:
   membership-checked before a query runs, and every tool is read-only, so a
   prompt-injection payload in an expense description has nothing to aim at.
   See [Balances & Spending Assistant](ARCHITECTURE.md#balances--spending-assistant) in ARCHITECTURE.md
+- **An invite link is treated as the access it grants** - whoever joins sees
+  every expense and balance in the group, so a link gets the same care as the
+  app's emailed tokens. Only a SHA-256 hash is stored. The token is sent in a
+  POST body, never an API URL, because request paths go into the security log
+  on 403s, 500s and rejected sessions. A link expires after 7 days and admits
+  20 people at most, claimed with a conditional `UPDATE ... WHERE use_count <
+  max_uses` so a race can't overfill it, and any member can turn off all of a
+  group's links. The public preview says only the group's name, the inviter's
+  name and the member count. After signing up through a link, the
+  `?next=` return path is followed only if it stays on this site, or the login
+  page would become an open redirect. Demo accounts can neither make nor use
+  links. See [Invite Links](ARCHITECTURE.md#-invite-links) in ARCHITECTURE.md
 - **Receipt uploads are narrow and never persisted** - a size cap, the file
   type decided from its bytes rather than its name, and no copy kept anywhere,
   because a receipt photo can carry card digits and a name. See

@@ -11,8 +11,8 @@ splitfinance/
 ├── .github/workflows/     CI: test on every PR, deploy to AWS on merge
 
 ## API Surface
-28 REST endpoints across 8 resources (auth, users, groups, expenses,
-settlements, insights, admin, assistant) - see `server/src/routes/`.
+32 REST endpoints across 9 resources (auth, users, groups, expenses,
+settlements, insights, admin, assistant, invites) - see `server/src/routes/`.
 
 ## Tech Stack
 | Layer | Choice |
@@ -198,6 +198,53 @@ Group pages stay current across everyone viewing them via
   under Jest/Supertest - `emitGroupActivity` is a safe no-op in every
   backend test
 
+
+## 🔗 Invite Links
+
+Adding a member by email or username only works for someone who already has
+an account. An invite link covers everyone else: a member makes a link, sends
+it however they like, and whoever opens it can sign up and join.
+
+| Endpoint | Who | What |
+|---|---|---|
+| `POST /api/groups/:id/invites` | any member | makes a new link |
+| `DELETE /api/groups/:id/invites` | any member | turns off all of the group's links |
+| `POST /api/invites/preview` | anyone | group name, who invited you, member count |
+| `POST /api/invites/accept` | signed in | joins the group |
+
+([`inviteController.js`](../server/src/controllers/inviteController.js),
+[`InviteLinkPanel.jsx`](../client/src/components/InviteLinkPanel.jsx),
+[`JoinPage.jsx`](../client/src/pages/JoinPage.jsx).)
+
+**Sharing uses what the device already has.** On a phone, the Web Share API
+opens the system share sheet, which reaches every messaging app installed
+(WhatsApp, Messages, Instagram, Slack...) without the app integrating any of
+them. Elsewhere there is copy-to-clipboard and plain links (`wa.me`, `sms:`,
+`t.me/share`, `mailto:`) that open each app with the message filled in. No
+SDKs, no API keys, no third-party script on the page.
+
+**The round trip.** Someone signed out who opens `/join/<token>` sees the
+preview and is offered "Sign up to join" or "I already have an account",
+each carrying `?next=/join/<token>`. After signing up or logging in they land
+back on the invite rather than the dashboard. Joining is still one click:
+nobody's name appears in a group before they've seen which group it is and
+who asked them. `next` is only followed if it is a path on this site
+([`safeNext.js`](../client/src/utils/safeNext.js)), since a login page that
+redirects anywhere is a ready-made phishing tool.
+
+**Limits.** A link works for 7 days, admits at most 20 people, and any member
+can turn off every link the group has at once. There is no per-link control:
+the server keeps only a hash, so a link can't be shown again after it's made,
+and "turn them all off" is the action that's needed when a link has ended up
+somewhere it shouldn't. Accepting a link you've already used, or double
+clicking, just takes you to the group without using up a place.
+
+**What a link can't reach.** Demo accounts can't make links or accept them,
+and demo sandboxes don't offer them: a sandbox is deleted after 24 hours with
+everything in it, and a demo account in a real group is one the cleanup has
+to leave in place forever. Finalized groups refuse both too, matching
+`addMembers`. Everyone already in the group sees a live "X joined with an
+invite link" notice over the existing socket.
 
 ## 🔑 Password Reset
 

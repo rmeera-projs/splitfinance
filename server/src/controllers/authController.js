@@ -45,13 +45,8 @@ const forgotPasswordSchema = z.object({
   email: fields.email(),
 });
 
-// A missing token means a truncated link rather than something the user
-// typed, so the message points at the link.
-const linkToken = () =>
-  z.string({ error: "This link is missing its token" }).min(1, "This link is missing its token");
-
 const resetPasswordSchema = z.object({
-  token: linkToken(),
+  token: fields.linkToken(),
   newPassword: fields.newPassword("New password"),
 });
 
@@ -215,7 +210,7 @@ function logout(req, res) {
   res.json({ message: "Signed out." });
 }
 
-const verifyEmailSchema = z.object({ token: linkToken() });
+const verifyEmailSchema = z.object({ token: fields.linkToken() });
 
 // Unauthenticated on purpose. The link arrives by email and is very often
 // opened somewhere other than the browser holding the session - a phone,

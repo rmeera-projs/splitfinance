@@ -1181,3 +1181,37 @@ describe("GroupPage - exporting CSVs", () => {
     expect(await screen.findByRole("button", { name: "Export CSV" })).toBeEnabled();
   });
 });
+
+describe("GroupPage - invite links", () => {
+  test("an open group offers an invite link", async () => {
+    mockGroupResponse({ data: baseGroup() });
+    renderGroupPage();
+    expect(await screen.findByRole("button", { name: "Create link" })).toBeInTheDocument();
+  });
+
+  test("a finalized group doesn't", async () => {
+    mockGroupResponse({ data: baseGroup({ isFinalized: true }) });
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+    expect(screen.queryByRole("button", { name: "Create link" })).not.toBeInTheDocument();
+  });
+
+  // A demo sandbox is deleted after 24 hours, along with anyone's expenses
+  // in it, so it never offers a way to bring real people in.
+  test("a demo sandbox doesn't", async () => {
+    mockGroupResponse({ data: baseGroup({ isDemo: true }) });
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+    expect(screen.queryByRole("button", { name: "Create link" })).not.toBeInTheDocument();
+  });
+
+  test("everyone already in the group sees who joined, live", async () => {
+    mockGroupResponse({ data: baseGroup() });
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+
+    triggerActivity({ groupId: 7, type: "member-joined", actorId: OTHER.id });
+
+    expect(await screen.findByText(/Bob joined with an invite link/)).toBeInTheDocument();
+  });
+});

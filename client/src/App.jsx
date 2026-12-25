@@ -7,6 +7,7 @@ import SignupPage from "./pages/SignupPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
+import JoinPage from "./pages/JoinPage";
 import DashboardPage from "./pages/DashboardPage";
 import GroupPage from "./pages/GroupPage";
 import AccountPage from "./pages/AccountPage";
@@ -37,6 +38,9 @@ export default function App() {
       {/* Outside ProtectedRoute: the confirmation link is opened from an
           inbox, often in a browser that has never signed in here. */}
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      {/* Also outside ProtectedRoute: an invite link is mostly opened by
+          someone who has no account yet. */}
+      <Route path="/join/:token" element={<JoinPage />} />
       <Route
         path="/"
         element={

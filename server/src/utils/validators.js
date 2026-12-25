@@ -41,6 +41,12 @@ const newPassword = (label = "Password") =>
 // than a user typo - but it should still read as a sentence.
 const id = (label) => z.number({ error: `${label} must be a valid id` }).int(`${label} must be a valid id`);
 
+// The token from an emailed or shared link (password reset, email
+// verification, group invites). A missing one means a truncated link rather
+// than something the user typed, so the message points at the link.
+const linkToken = () =>
+  z.string({ error: "This link is missing its token" }).min(1, "This link is missing its token");
+
 const amountInCents = () =>
   z
     .number({ error: "Amount must be a number" })
@@ -48,4 +54,4 @@ const amountInCents = () =>
     .positive("Amount must be greater than zero")
     .max(MAX_AMOUNT_CENTS, "Amount is too large");
 
-module.exports = { USERNAME_RE, MAX_AMOUNT_CENTS, username, email, requiredText, newPassword, id, amountInCents };
+module.exports = { USERNAME_RE, MAX_AMOUNT_CENTS, username, email, requiredText, newPassword, id, linkToken, amountInCents };

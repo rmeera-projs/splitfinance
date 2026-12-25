@@ -46,6 +46,7 @@ model User {
   settlementsTo           Settlement[]             @relation("SettlementTo")
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
+  invitesCreated          GroupInvite[]            @relation("InviteCreator")
 
   @@map("users")
 }
@@ -100,6 +101,7 @@ model Group {
   members     GroupMember[]
   expenses    Expense[]
   settlements Settlement[]
+  invites     GroupInvite[]
 
   @@map("groups")
 }
@@ -163,4 +165,35 @@ model Settlement {
   to    User  @relation("SettlementTo", fields: [toUser], references: [id])
 
   @@map("settlements")
+}
+
+// A shareable "join this group" link (see controllers/inviteController.js).
+// Only a SHA-256 hash of the token is stored, like the email verification
+// and password reset tokens: anyone holding a working link can see every
+// expense in the group, so a leaked database must not hand out live links.
+//
+// A link stops working when it expires, when it has been used maxUses
+// times, or when someone revokes it. useCount is incremented by a
+// conditional update rather than read-then-written, so two people
+// accepting at the same moment cannot both take the last place.
+//
+// Both relations cascade. Demo accounts and demo groups can't create links,
+// so nothing here should ever block the demo cleanup's deletes, and a
+// deleted group's links have nothing left to grant.
+model GroupInvite {
+  id        Int       @id @default(autoincrement())
+  groupId   Int       @map("group_id")
+  createdBy Int       @map("created_by")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  maxUses   Int       @map("max_uses")
+  useCount  Int       @default(0) @map("use_count")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  group   Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  creator User  @relation("InviteCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("group_invites")
 }

@@ -445,3 +445,65 @@ test("two visitors trying the demo at once get independent sandboxes", async ({ 
   expect(membersA).toHaveLength(3);
   expect(membersA.sort()).not.toEqual(membersB.sort());
 });
+
+// The whole point of invite links is the friend who has no account yet, and
+// the part only a real browser can prove is the round trip: open the link
+// signed out, sign up, come back to the invite (not the dashboard), join,
+// and land in the group - while the person who sent it sees them arrive.
+test("a friend with no account joins through an invite link", async ({ page, browser }) => {
+  await signUp(page, uniqueUser("host"));
+  const groupName = `Invite ${Date.now()}`;
+  await createGroup(page, groupName);
+
+  await page.getByRole("button", { name: "Create link" }).click();
+  const url = await page.getByLabel("Invite link").inputValue();
+  expect(url).toMatch(/\/join\/[A-Za-z0-9_-]{43}$/);
+  const joinPath = new URL(url).pathname;
+
+  const friendContext = await browser.newContext();
+  const friendPage = await friendContext.newPage();
+  const friend = uniqueUser("friend");
+
+  await friendPage.goto(joinPath);
+  await expect(friendPage.getByRole("heading", { name: `Join ${groupName}` })).toBeVisible();
+  await friendPage.getByRole("link", { name: "Sign up to join" }).click();
+
+  await expect(friendPage.getByText("Create a free account to accept your invite.")).toBeVisible();
+  await friendPage.getByPlaceholder("Name", { exact: true }).fill(friend.name);
+  await friendPage.getByPlaceholder("Username (letters, numbers, underscores)").fill(friend.username);
+  await friendPage.getByPlaceholder("Email").fill(friend.email);
+  await friendPage.getByPlaceholder("Password (min 8 characters)").fill(friend.password);
+  await friendPage.getByRole("button", { name: "Sign up" }).click();
+
+  // Back on the invite, not the dashboard - and joining is still a click.
+  await friendPage.waitForURL(joinPath);
+  await friendPage.getByRole("button", { name: `Join as ${friend.name}` }).click();
+
+  await friendPage.waitForURL(/\/groups\/\d+/);
+  await expect(friendPage.getByRole("heading", { name: groupName })).toBeVisible();
+
+  // The host's page hears about it over the socket.
+  await expect(page.getByText(new RegExp(`${friend.name} joined with an invite link`))).toBeVisible();
+
+  await friendContext.close();
+});
+
+test("a turned-off invite link tells the visitor so", async ({ page, browser }) => {
+  await signUp(page, uniqueUser("host"));
+  await createGroup(page, `Revoke ${Date.now()}`);
+
+  await page.getByRole("button", { name: "Create link" }).click();
+  const joinPath = new URL(await page.getByLabel("Invite link").inputValue()).pathname;
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Turn off all invite links" }).click();
+  await expect(page.getByText("All invite links for this group are turned off.")).toBeVisible();
+
+  const visitorContext = await browser.newContext();
+  const visitorPage = await visitorContext.newPage();
+  await visitorPage.goto(joinPath);
+
+  await expect(visitorPage.getByText(/This invite link has been turned off/)).toBeVisible();
+  await expect(visitorPage.getByRole("link", { name: "Sign up to join" })).toHaveCount(0);
+
+  await visitorContext.close();
+});

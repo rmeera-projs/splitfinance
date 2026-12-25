@@ -4,6 +4,7 @@ import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import InsightsPanel from "../components/InsightsPanel";
 import ReceiptItemSplitter from "../components/ReceiptItemSplitter";
+import InviteLinkPanel from "../components/InviteLinkPanel";
 import { getSocket } from "../realtime/socket";
 import { parseAmountToCents, formatCents, centsToInputValue, splitEvenly } from "../utils/money";
 import { EMPTY_FILTERS, filterExpenses, hasActiveFilters } from "../utils/expenseFilters";
@@ -21,6 +22,7 @@ const ACTIVITY_MESSAGES = {
   finalize: "finalized this group",
   reopen: "reopened this group",
   "member-added": "added a member",
+  "member-joined": "joined with an invite link",
 };
 
 export default function GroupPage() {
@@ -665,6 +667,11 @@ export default function GroupPage() {
                   Add
                 </button>
               </form>
+            )}
+            {/* Not offered in a demo sandbox: it's deleted after 24 hours,
+                and the server refuses links for it anyway. */}
+            {!group.isFinalized && !group.isDemo && (
+              <InviteLinkPanel groupId={group.id} groupName={group.name} />
             )}
             {memberError && <p className="text-sm text-red-600 mt-2">{memberError}</p>}
           </section>

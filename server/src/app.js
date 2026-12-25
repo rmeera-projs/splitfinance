@@ -11,6 +11,7 @@ const settlementRoutes = require("./routes/settlementRoutes");
 const insightsRoutes = require("./routes/insightsRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const assistantRoutes = require("./routes/assistantRoutes");
+const inviteRoutes = require("./routes/inviteRoutes");
 const { errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
@@ -57,6 +58,7 @@ app.use("/api/settlements", settlementRoutes);
 app.use("/api/insights", insightsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/assistant", assistantRoutes);
+app.use("/api/invites", inviteRoutes);
 
 app.use(errorHandler);
 

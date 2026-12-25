@@ -85,6 +85,11 @@ matching section below.
   account
 - **Groups** — create groups, invite members by email *or* username, and
   add more members to a group after it's already been created
+- **Invite Links** — invite friends who don't have an account yet with a
+  link: share it through the phone's own share sheet (WhatsApp, Messages,
+  Instagram, anything installed), or copy it and use the WhatsApp, Messages,
+  Telegram or email shortcuts. They sign up and land straight back on the
+  invite. Links last 7 days, admit up to 20 people, and can be turned off
 - **Expenses** — log, edit, or delete expenses (editor-only), with 3 ways to split
   a bill: equally, by percentage, or by exact amount, and a "Split between"
   checkbox list to include/exclude specific members regardless of split type
@@ -187,6 +192,9 @@ Full detail, including the reasoning behind each one, is in
   earlier session immediately, not just at its natural expiry
 - Settlements are validated server-side against the same simplified debts the
   UI shows, not a separately-derived balance that can disagree with it
+- Invite links are stored only as a hash, travel in request bodies rather
+  than logged URLs, and enforce their 20-person cap with a conditional update
+  that two simultaneous joins can't both get past
 - Structured security event logging that escalates to a warning on repeated
   events, shipped to CloudWatch
 - Secrets are fetched from AWS SSM Parameter Store at boot, never baked into
@@ -293,7 +301,7 @@ use it.
 
 ## 🧪 Testing
 
-653 tests across three layers - a fast mocked layer for logic, a real-database
+739 tests across three layers - a fast mocked layer for logic, a real-database
 layer for everything mocks structurally can't prove, and a browser layer for
 the flows a user actually performs. What each layer catches (with examples) and
 full setup instructions for integration/e2e are in
@@ -301,14 +309,14 @@ full setup instructions for integration/e2e are in
 
 | Layer | Count | What's real | Line coverage |
 |---|---|---|---|
-| Unit | 552 (322 backend, 230 frontend) | the Express app, React components | 89.8% backend, 90.0% frontend |
-| Integration | 81 | Postgres, Prisma, migrations, the whole request path | 63.5% |
-| End-to-end | 20 | everything — real browser, real API, real database | — |
+| Unit | 622 (351 backend, 271 frontend) | the Express app, React components | 90.6% backend, 90.4% frontend |
+| Integration | 95 | Postgres, Prisma, migrations, the whole request path | 67.3% |
+| End-to-end | 22 | everything — real browser, real API, real database | — |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
-cd server && npm test        # 322 (Jest + Supertest, Prisma mocked)
-cd client && npm test        # 230 (Vitest + React Testing Library)
+cd server && npm test        # 351 (Jest + Supertest, Prisma mocked)
+cd client && npm test        # 271 (Vitest + React Testing Library)
 npm run test:coverage        # either project, with a coverage report
 ```
 
@@ -344,6 +352,10 @@ Full schema and the money-handling code path: [docs/DATABASE.md](docs/DATABASE.m
 Nothing queued right now - see Later below.
 
 ### Later
+- [ ] Remove a member from a group - nothing can do this yet, which matters
+  more now that invite links let people join on their own. Removing someone
+  with no expenses is simple; someone with expenses or an open balance needs
+  a decision about what happens to their share first
 - [ ] Smart settle-up nudges - reuse `simplifyDebts.js`'s output to
   proactively suggest who should settle up next, phrased in plain language
   ("Alice and Bob settling up clears 2 of the 3 outstanding debts") rather

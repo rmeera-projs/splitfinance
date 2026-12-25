@@ -1,7 +1,7 @@
 import { describe, test, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import LoginPage from "./LoginPage";
 import { useAuth } from "../context/AuthContext";
 
@@ -83,5 +83,60 @@ describe("LoginPage", () => {
     await user.click(screen.getByRole("button", { name: /try the demo/i }));
 
     expect(await screen.findByText(/too many attempts/i)).toBeInTheDocument();
+  });
+});
+
+// An invite link sends people here as /login?next=/join/<token>, and
+// they should land back on the invite - but only ever on a path on this site.
+describe("LoginPage with ?next=", () => {
+  function Where() {
+    const location = useLocation();
+    return <p data-testid="where">{location.pathname}</p>;
+  }
+
+  function renderAt(url) {
+    return render(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  async function submit(user) {
+    await user.type(screen.getByPlaceholderText("Email"), "alice@example.com");
+    await user.type(screen.getByPlaceholderText("Password", { exact: true }), "password123");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+  }
+
+  test("goes back to the invite afterwards", async () => {
+    const user = userEvent.setup();
+    useAuth.mockReturnValue({ login: vi.fn().mockResolvedValue(), demoLogin: vi.fn() });
+    renderAt("/login?next=%2Fjoin%2Fabc");
+
+    await submit(user);
+
+    expect(await screen.findByTestId("where")).toHaveTextContent("/join/abc");
+  });
+
+  test("ignores a next that would leave the site", async () => {
+    const user = userEvent.setup();
+    useAuth.mockReturnValue({ login: vi.fn().mockResolvedValue(), demoLogin: vi.fn() });
+    renderAt("/login?next=%2F%2Fevil.example");
+
+    await submit(user);
+
+    expect(await screen.findByTestId("where")).toHaveTextContent(/^\/$/);
+  });
+
+  test("from an invite: says so, keeps the invite on the sign up link, and hides the demo", () => {
+    useAuth.mockReturnValue({ login: vi.fn(), demoLogin: vi.fn() });
+    renderAt("/login?next=%2Fjoin%2Fabc");
+
+    expect(screen.getByText(/to accept your invite/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/signup?next=%2Fjoin%2Fabc");
+    expect(screen.queryByRole("button", { name: /try the demo/i })).not.toBeInTheDocument();
   });
 });
