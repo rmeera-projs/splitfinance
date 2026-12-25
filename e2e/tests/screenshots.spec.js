@@ -53,14 +53,19 @@ test("capture dashboard, balances and group views", async ({ page, browser }) =>
   await createGroup(page, "Barcelona Trip", [JORDAN.username]);
 
   const expenses = [
-    ["Airbnb - 4 nights", "820"],
-    ["Tapas at Quimet", "64.50"],
-    ["Sagrada Familia tickets", "52"],
-    ["Airport taxi", "38.40"],
+    ["Airbnb - 4 nights", "820", "Travel"],
+    ["Tapas at Quimet", "64.50", "Food & Drink"],
+    ["Sagrada Familia tickets", "52", "Entertainment"],
+    ["Airport taxi", "38.40", "Transportation"],
   ];
-  for (const [description, amount] of expenses) {
+  // Categories are set by hand: this stack has no Cohere key, so everything
+  // would otherwise be "Other", which isn't what a real group looks like.
+  for (const [description, amount, category] of expenses) {
     await addExpense(page, description, amount);
-    await expect(page.getByText(description)).toBeVisible();
+    const row = page.getByRole("listitem").filter({ hasText: description });
+    await row.getByRole("button", { name: `Options for ${description}` }).click();
+    await row.getByTitle("Change category").selectOption(category);
+    await expect(row.getByText(category, { exact: true })).toBeVisible();
   }
 
   // Full page here: the expense list sits below the insights and the
@@ -71,7 +76,7 @@ test("capture dashboard, balances and group views", async ({ page, browser }) =>
   // the setup left behind.
   await page.reload();
   await expect(page.getByText("Airport taxi")).toBeVisible();
-  await page.screenshot({ path: path.join(OUT_DIR, "group.png"), fullPage: true });
+  await page.screenshot({ animations: "disabled", path: path.join(OUT_DIR, "group.png"), fullPage: true });
 
   // A second group, so the dashboard isn't a one-item list.
   await page.goto("/");
@@ -85,12 +90,12 @@ test("capture dashboard, balances and group views", async ({ page, browser }) =>
   // Home is short now - totals, groups, the new-group box - so a viewport
   // shot just tall enough for it, rather than a page of empty space.
   await page.setViewportSize({ width: 1280, height: 600 });
-  await page.screenshot({ path: path.join(OUT_DIR, "dashboard.png") });
+  await page.screenshot({ animations: "disabled", path: path.join(OUT_DIR, "dashboard.png") });
 
   // fullPage still grows to fit; this just trims the empty space below.
   await page.setViewportSize({ width: 1280, height: 620 });
   await page.goto("/balances");
   await expect(page.getByText(/owes you/).first()).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await page.screenshot({ path: path.join(OUT_DIR, "balances.png"), fullPage: true });
+  await page.screenshot({ animations: "disabled", path: path.join(OUT_DIR, "balances.png"), fullPage: true });
 });

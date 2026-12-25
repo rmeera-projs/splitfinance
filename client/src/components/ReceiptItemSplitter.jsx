@@ -34,7 +34,7 @@ export default function ReceiptItemSplitter({ receipt, members, currentUserId, o
   const blocked = result.unassigned.length > 0;
 
   return (
-    <div className="bg-white border border-emerald-200 rounded p-3 space-y-3" data-testid="receipt-splitter">
+    <div className="bg-white border border-emerald-200 rounded-xl p-3 animate-rise space-y-3" data-testid="receipt-splitter">
       <div className="flex justify-between items-start gap-2">
         <div>
           <p className="text-sm font-medium">Split {receipt.merchant || "this receipt"} by item</p>

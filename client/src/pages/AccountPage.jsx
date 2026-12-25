@@ -50,12 +50,12 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-6">
+    <div className="animate-rise max-w-2xl mx-auto p-6">
       <h1 className="text-2xl font-bold mb-6">Account</h1>
 
       <section className="mb-8">
         <h2 className="font-semibold mb-2">Profile</h2>
-        <form onSubmit={handleProfileSubmit} className="space-y-3 bg-white border rounded-lg p-4">
+        <form onSubmit={handleProfileSubmit} className="space-y-3 bg-white border rounded-xl shadow-sm p-4">
           <label className="block text-sm">
             Name
             <input
@@ -94,7 +94,7 @@ export default function AccountPage() {
 
       <section>
         <h2 className="font-semibold mb-2">Change Password</h2>
-        <form onSubmit={handlePasswordSubmit} className="space-y-3 bg-white border rounded-lg p-4">
+        <form onSubmit={handlePasswordSubmit} className="space-y-3 bg-white border rounded-xl shadow-sm p-4">
           <label className="block text-sm">
             Current password
             <input

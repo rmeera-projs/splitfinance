@@ -103,6 +103,10 @@ function activitySection() {
 function expenseList() {
   return within(screen.getByText("Activity").closest("section").querySelector("ul"));
 }
+// Editing, deleting and the category all sit behind an expense's "..." button.
+function openOptions(user, description) {
+  return user.click(screen.getByRole("button", { name: `Options for ${description}` }));
+}
 // "You"/member names also appear in the "Paid by" select options - scope to
 // the Members section to avoid ambiguous matches.
 function membersSection() {
@@ -600,6 +604,7 @@ describe("GroupPage - editing and deleting an expense", () => {
   }
 
   test("only shows Edit/Delete on expenses the current user paid for", async () => {
+    const user = userEvent.setup();
     mockGroupResponse({
       data: baseGroup({
         expenses: [
@@ -626,8 +631,15 @@ describe("GroupPage - editing and deleting an expense", () => {
     renderGroupPage();
     await screen.findByText(/Mine/);
 
-    expect(screen.getAllByText("Edit")).toHaveLength(1);
-    expect(screen.getAllByText("Delete")).toHaveLength(1);
+    await openOptions(user, "Mine");
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+
+    // Someone else's still opens, for the category, but without those two.
+    await openOptions(user, "Bob's");
+    expect(screen.getByTitle("Change category")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
   test("edits an expense and sends the updated fields", async () => {
@@ -638,6 +650,7 @@ describe("GroupPage - editing and deleting an expense", () => {
     renderGroupPage();
     await screen.findByText(/Dinner/);
 
+    await openOptions(user, "Dinner");
     await user.click(screen.getByText("Edit"));
     const editForm = screen.getByRole("button", { name: "Save" }).closest("form");
     const amountInput = within(editForm).getByPlaceholderText("Amount");
@@ -669,6 +682,7 @@ describe("GroupPage - editing and deleting an expense", () => {
     renderGroupPage();
     await screen.findByText(/Dinner/);
 
+    await openOptions(user, "Dinner");
     await user.click(screen.getByText("Delete"));
 
     expect(window.confirm).toHaveBeenCalled();
@@ -676,10 +690,12 @@ describe("GroupPage - editing and deleting an expense", () => {
   });
 
   test("hides Edit/Delete once the group is finalized, even for your own expense", async () => {
+    const user = userEvent.setup();
     mockGroupResponse({ data: { ...groupWithMyExpense(), isFinalized: true } });
 
     renderGroupPage();
     await screen.findByText(/Dinner/);
+    await openOptions(user, "Dinner");
 
     expect(screen.queryByText("Edit")).not.toBeInTheDocument();
     expect(screen.queryByText("Delete")).not.toBeInTheDocument();
@@ -1006,11 +1022,13 @@ describe("GroupPage - manual category override", () => {
   }
 
   test("shows an editable category dropdown even for an expense the current user didn't pay for", async () => {
+    const user = userEvent.setup();
     mockGroupResponse({ data: groupWithExpense(OTHER) });
 
     renderGroupPage();
     await screen.findByText(/Arcade tokens/);
 
+    await openOptions(user, "Arcade tokens");
     const select = screen.getByTitle("Change category");
     expect(select).toHaveValue("Other");
     expect(within(select).getByRole("option", { name: "Food & Drink" })).toBeInTheDocument();
@@ -1024,6 +1042,7 @@ describe("GroupPage - manual category override", () => {
     renderGroupPage();
     await screen.findByText(/Arcade tokens/);
 
+    await openOptions(user, "Arcade tokens");
     await user.selectOptions(screen.getByTitle("Change category"), "Entertainment");
 
     await waitFor(() =>
@@ -1047,10 +1066,12 @@ describe("GroupPage - manual category override", () => {
   });
 
   test("still shows the dropdown even when the group is finalized", async () => {
+    const user = userEvent.setup();
     mockGroupResponse({ data: { ...groupWithExpense(OTHER), isFinalized: true } });
 
     renderGroupPage();
     await screen.findByText(/Arcade tokens/);
+    await openOptions(user, "Arcade tokens");
 
     expect(screen.getByTitle("Change category")).toBeInTheDocument();
   });
@@ -1078,7 +1099,7 @@ describe("GroupPage - filtering expenses", () => {
   // Same reasoning as above: check each <li>'s full text rather than
   // looking for an element whose text is exactly the description.
   const shown = () => {
-    const items = expenseList().queryAllByRole("listitem");
+    const items = activitySection().queryAllByRole("listitem");
     return ["Lift passes", "Chalet groceries", "Apres-ski drinks"].filter((d) =>
       items.some((li) => li.textContent.includes(d))
     );

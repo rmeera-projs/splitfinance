@@ -21,7 +21,7 @@ function BarList({ data }) {
           </div>
           <div className="h-2 bg-gray-100 rounded">
             <div
-              className="h-2 bg-emerald-500 rounded"
+              className="h-2 bg-emerald-500 rounded origin-left animate-grow transition-[width] duration-500"
               style={{ width: `${(d.total / max) * 100}%` }}
             />
           </div>
@@ -66,7 +66,7 @@ export default function InsightsPanel({ items, dimensionLabel, dimension, dimens
   const byTime = aggregateByTime(items, granularity);
 
   return (
-    <div className={`grid gap-6 ${stacked ? "" : "sm:grid-cols-3"}`}>
+    <div className={`grid gap-6 bg-white border rounded-xl shadow-sm p-4 ${stacked ? "" : "sm:grid-cols-3"}`}>
       <div>
         <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">By Category</h3>
         <BarList data={byCategory} />

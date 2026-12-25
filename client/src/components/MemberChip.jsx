@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import Avatar from "./Avatar";
+import { useDismiss } from "../hooks/useDismiss";
 
 // One person in a group's member list. For anyone but yourself it opens a
 // small menu with where you stand with them as friends, and the one action
@@ -8,24 +10,18 @@ export default function MemberChip({ member, isMe, friends }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const ref = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    function handleClickOutside(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+  const ref = useDismiss(open, () => setOpen(false));
 
   const label = (
     <>
-      <span>{isMe ? "You" : member.name}</span>
-      <span className="text-gray-400"> @{member.username}</span>
+      <Avatar user={member} size="xs" />
+      <span>
+        <span>{isMe ? "You" : member.name}</span>
+        <span className="text-gray-500"> @{member.username}</span>
+      </span>
     </>
   );
-  const chip = "text-sm bg-white border rounded-full px-3 py-1";
+  const chip = "inline-flex items-center gap-2 text-sm bg-white border rounded-full pl-1.5 pr-3 py-1";
 
   // Yourself, or nowhere to take it (a demo account): a plain label.
   if (isMe || !friends?.enabled) return <li className={chip}>{label}</li>;
@@ -59,7 +55,7 @@ export default function MemberChip({ member, isMe, friends }) {
       </button>
 
       {open && (
-        <div className="absolute left-0 mt-1 w-56 bg-white border rounded shadow-lg py-1 text-sm z-10">
+        <div className="absolute left-0 mt-1 w-56 bg-white border rounded-xl shadow-lg animate-pop py-1 text-sm z-10">
           <p className="px-3 py-2 text-gray-500 border-b">
             <span className="font-medium text-gray-900">{member.name}</span> @{member.username}
           </p>

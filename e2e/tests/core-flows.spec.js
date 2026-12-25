@@ -136,7 +136,8 @@ test("shows per-person balances across groups for both people", async ({ page, b
 
   // Home has just the totals, and the way to the detail.
   await page.goto("/");
-  await expect(page.getByText("$15.00")).toBeVisible();
+  await expect(page.getByText("$15.00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Balances Club.*You're owed \$15\.00/ })).toBeVisible();
   await page.getByRole("link", { name: /See balances & spending/ }).click();
   await page.waitForURL("/balances");
   await expect(page.getByText(/owes you \$15\.00/)).toBeVisible();
@@ -582,4 +583,27 @@ test("a friend link sends a request the owner still has to accept", async ({ pag
   await expect(page.getByText(visitor.name)).toBeVisible();
 
   await visitorContext.close();
+});
+
+// The options menu opens over the rows below it. Whether those rows cover it
+// up is something only a real browser can say: Playwright refuses to click
+// an element that something else is on top of.
+test("an expense's options menu opens over the rows beneath it", async ({ page }) => {
+  await signUp(page);
+  await createGroup(page, `Menu ${Date.now()}`);
+  for (const [description, amount] of [["First thing", "10"], ["Second thing", "20"], ["Third thing", "30"]]) {
+    await addExpense(page, description, amount);
+    await expect(page.getByText(description)).toBeVisible();
+  }
+
+  const newest = page.getByRole("listitem").filter({ hasText: "Third thing" });
+  await newest.getByRole("button", { name: "Options for Third thing" }).click();
+  await newest.getByTitle("Change category").selectOption("Travel");
+  await expect(newest.getByText("Travel", { exact: true })).toBeVisible();
+
+  await newest.getByRole("button", { name: "Options for Third thing" }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await newest.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Third thing")).toHaveCount(0);
+  await expect(page.getByText("Second thing")).toBeVisible();
 });

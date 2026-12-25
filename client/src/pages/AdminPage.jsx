@@ -5,7 +5,7 @@ import { formatCents } from "../utils/money";
 
 function StatCard({ label, value, sublabel }) {
   return (
-    <div className="bg-white border rounded-lg p-4">
+    <div className="bg-white border rounded-xl shadow-sm p-4">
       <p className="text-sm text-gray-500">{label}</p>
       <p className="text-2xl font-bold">{value}</p>
       {sublabel && <p className="text-xs text-gray-400 mt-1">{sublabel}</p>}
@@ -33,7 +33,7 @@ export default function AdminPage() {
   if (!stats) return null;
 
   return (
-    <div className="max-w-2xl mx-auto p-6">
+    <div className="animate-rise max-w-2xl mx-auto p-6">
       <h1 className="text-2xl font-bold mb-6">Admin Dashboard</h1>
 
       <section className="grid grid-cols-2 gap-3 mb-8">
@@ -52,7 +52,7 @@ export default function AdminPage() {
       </section>
 
       <section className="mb-8">
-        <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
           <p className="text-sm text-emerald-900">Total money moved through expenses</p>
           <p className="text-3xl font-bold text-emerald-700">
             ${Number(formatCents(stats.totalExpenseAmount)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -65,7 +65,7 @@ export default function AdminPage() {
           <h2 className="font-semibold mb-2">Recent Users</h2>
           <ul className="space-y-2">
             {stats.recentUsers.map((u) => (
-              <li key={u.id} className="bg-white border rounded p-3 text-sm flex justify-between">
+              <li key={u.id} className="bg-white border rounded-xl shadow-sm p-3 text-sm flex justify-between">
                 <span>
                   {u.name} <span className="text-gray-400">@{u.username}</span>
                 </span>
@@ -80,7 +80,7 @@ export default function AdminPage() {
           <h2 className="font-semibold mb-2">Recent Groups</h2>
           <ul className="space-y-2">
             {stats.recentGroups.map((g) => (
-              <li key={g.id} className="bg-white border rounded p-3 text-sm flex justify-between">
+              <li key={g.id} className="bg-white border rounded-xl shadow-sm p-3 text-sm flex justify-between">
                 <span>
                   {g.name} <span className="text-gray-400">({g.memberCount} members)</span>
                 </span>

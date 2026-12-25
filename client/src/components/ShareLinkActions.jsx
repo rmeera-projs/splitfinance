@@ -66,7 +66,7 @@ export default function ShareLinkActions({ url, title, message, maxUses, label =
             Share…
           </button>
         )}
-        <button type="button" onClick={handleCopy} className="text-sm border px-3 py-1.5 rounded hover:bg-gray-50">
+        <button type="button" onClick={handleCopy} className="text-sm bg-white border px-3 py-1.5 rounded hover:bg-gray-100">
           Copy link
         </button>
         {destinations.map(([label, href]) => (
@@ -75,7 +75,7 @@ export default function ShareLinkActions({ url, title, message, maxUses, label =
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm border px-3 py-1.5 rounded hover:bg-gray-50"
+            className="text-sm bg-white border px-3 py-1.5 rounded hover:bg-gray-100"
           >
             {label}
           </a>

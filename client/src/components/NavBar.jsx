@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import Avatar from "./Avatar";
+import { useDismiss } from "../hooks/useDismiss";
 import { useFriends } from "../hooks/useFriends";
 
 // The page you're on is marked, so the bar doubles as "where am I".
 function navLinkClass({ isActive }) {
-  return `text-sm font-medium ${
+  return `text-sm font-medium transition-colors ${
     isActive ? "text-emerald-700" : "text-gray-700 hover:text-gray-900"
   }`;
 }
@@ -19,15 +21,7 @@ export default function NavBar() {
   // the count rides on the link rather than hiding on the Friends page.
   const { incoming, enabled: friendsEnabled } = useFriends();
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef(null);
-
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  const menuRef = useDismiss(menuOpen, () => setMenuOpen(false));
 
   return (
     <nav className="border-b bg-white">
@@ -64,15 +58,16 @@ export default function NavBar() {
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex items-center gap-1 text-sm font-medium text-gray-700 hover:text-gray-900"
+            className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900"
           >
-            {/* Truncated on a phone, or a long name pushes the links off. */}
-            <span className="truncate max-w-24 sm:max-w-none">{user?.name}</span>
+            <Avatar user={user} />
+            {/* Just the avatar on a phone, where a name pushes the links off. */}
+            <span className="sr-only sm:not-sr-only">{user?.name}</span>
             <span aria-hidden="true">▾</span>
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 mt-2 w-40 bg-white border rounded shadow-lg py-1 text-sm z-10">
+            <div className="absolute right-0 mt-2 w-40 bg-white border rounded-xl shadow-lg animate-pop py-1 text-sm z-10">
               {user?.isAdmin && (
                 <Link
                   to="/admin"

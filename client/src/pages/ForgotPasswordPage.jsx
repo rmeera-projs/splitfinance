@@ -25,7 +25,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="w-full max-w-sm bg-white p-8 rounded-xl shadow">
+      <div className="w-full max-w-sm bg-white p-8 rounded-xl shadow animate-rise">
         <h1 className="text-2xl font-bold mb-6 text-center">Reset your password</h1>
         {submitted ? (
           <p className="text-sm text-gray-600 text-center">

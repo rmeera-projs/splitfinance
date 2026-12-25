@@ -43,14 +43,14 @@ export default function InviteLinkPanel({ groupId, groupName }) {
   }
 
   return (
-    <div className="mt-4 border rounded-lg bg-white p-3">
+    <div className="mt-4 bg-white border rounded-xl shadow-sm p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">Invite with a link</p>
         <button
           type="button"
           onClick={handleCreate}
           disabled={busy}
-          className="text-sm border px-3 py-1.5 rounded hover:bg-gray-50 disabled:opacity-50"
+          className="text-sm bg-white border px-3 py-1.5 rounded hover:bg-gray-100 disabled:opacity-50"
         >
           {invite ? "New link" : "Create link"}
         </button>

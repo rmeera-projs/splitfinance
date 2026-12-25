@@ -3,7 +3,17 @@ import { Link } from "react-router-dom";
 import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { BalanceTotals } from "../components/BalancesPanel";
+import { AvatarStack } from "../components/Avatar";
 import { useFriends } from "../hooks/useFriends";
+import { formatCents } from "../utils/money";
+import { netByGroup } from "../utils/groupBalances";
+
+// Where you stand in one group, on its card.
+function GroupStanding({ amount }) {
+  if (amount > 0) return <span className="text-emerald-700">{`You're owed $${formatCents(amount)}`}</span>;
+  if (amount < 0) return <span className="text-red-700">You owe ${formatCents(-amount)}</span>;
+  return <span className="text-gray-500">Settled up</span>;
+}
 
 // Home: where you stand overall, your groups, and making a new one. The
 // per-person breakdown, spending and the assistant live on the Balances page
@@ -64,10 +74,11 @@ export default function DashboardPage() {
     }
   }
 
+  const standings = balances && netByGroup(balances);
   const settled = balances && balances.totalOwedToYou === 0 && balances.totalYouOwe === 0;
 
   return (
-    <div className="max-w-6xl mx-auto p-6 space-y-8">
+    <div className="animate-rise max-w-6xl mx-auto p-6 space-y-8">
       <h1 className="text-2xl font-bold">Hi, {user?.name}</h1>
 
       {/* Who you owe is the thing you open a bill-splitting app to find out,
@@ -95,11 +106,12 @@ export default function DashboardPage() {
             </p>
           )}
           <div className="grid sm:grid-cols-2 gap-3">
-            {groups?.map((group) => (
+            {groups?.map((group, i) => (
               <Link
                 key={group.id}
                 to={`/groups/${group.id}`}
-                className="block bg-white border rounded-xl p-4 hover:shadow-md hover:border-emerald-300 transition"
+                style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                className="flex flex-col gap-3 bg-white border rounded-xl shadow-sm p-4 animate-rise hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-300"
               >
                 <p className="font-medium">
                   {group.name}
@@ -109,15 +121,25 @@ export default function DashboardPage() {
                     </span>
                   )}
                 </p>
-                <p className="text-sm text-gray-500">
-                  {group.members.length} {group.members.length === 1 ? "member" : "members"}
-                </p>
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <AvatarStack users={group.members.map((m) => m.user)} />
+                  <span>
+                    {group.members.length} {group.members.length === 1 ? "member" : "members"}
+                  </span>
+                </div>
+                {/* Left off until (and unless) balances load, rather than
+                    claiming a group is settled when we don't know. */}
+                {standings && (
+                  <p className="text-sm font-medium">
+                    <GroupStanding amount={standings.get(group.id) || 0} />
+                  </p>
+                )}
               </Link>
             ))}
           </div>
         </section>
 
-        <section className="bg-white border rounded-xl p-4">
+        <section className="bg-white border rounded-xl shadow-sm p-4">
           <h2 className="font-semibold mb-3">New group</h2>
           <form onSubmit={handleCreateGroup} className="space-y-3">
             <input

@@ -22,6 +22,7 @@ function renderDashboard() {
   );
 }
 
+const member = (id, name) => ({ user: { id, name, username: name.toLowerCase() } });
 const NO_BALANCES = { totalOwedToYou: 0, totalYouOwe: 0, people: [] };
 
 // Dispatches api.get by URL - the dashboard fetches /groups, /insights and
@@ -56,8 +57,8 @@ describe("DashboardPage", () => {
   test("lists the user's groups, with a Finalized badge on finalized ones", async () => {
     mockApiGet({
       groups: [
-        { id: 1, name: "Roommates", isFinalized: false, members: [{}, {}] },
-        { id: 2, name: "Ski Trip", isFinalized: true, members: [{}] },
+        { id: 1, name: "Roommates", isFinalized: false, members: [member(1, "Alice"), member(2, "Bob")] },
+        { id: 2, name: "Ski Trip", isFinalized: true, members: [member(1, "Alice")] },
       ],
     });
 
@@ -148,6 +149,30 @@ describe("DashboardPage - balances", () => {
     expect(screen.getByRole("link", { name: /See balances & spending/ })).toHaveAttribute("href", "/balances");
   });
 
+  test("each group's card says where you stand in it", async () => {
+    const group = (id, name) => ({ id, name, isFinalized: false, members: [member(1, "Alice"), member(2, "Bob")] });
+    mockApiGet({
+      groups: [group(7, "Trip"), group(8, "Flat"), group(9, "Lunch")],
+      balances: {
+        totalOwedToYou: 1450,
+        totalYouOwe: 0,
+        people: [
+          {
+            user: { id: 2, name: "Bob", username: "bob" },
+            net: 1450,
+            groups: [{ id: 7, name: "Trip", amount: 2500 }, { id: 8, name: "Flat", amount: -1050 }],
+          },
+        ],
+      },
+    });
+
+    renderDashboard();
+
+    expect(await screen.findByRole("link", { name: /Trip.*You're owed \$25\.00/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Flat.*You owe \$10\.50/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Lunch.*Settled up/ })).toBeInTheDocument();
+  });
+
   test("says so when everything is settled", async () => {
     mockApiGet({ groups: [] });
 
@@ -159,10 +184,13 @@ describe("DashboardPage - balances", () => {
   // A failed request must not render as "all settled up" - that would be a
   // confident, wrong answer to the one question this panel exists for.
   test("shows nothing, rather than a false all-clear, when the request fails", async () => {
-    mockApiGet({ groups: [], balances: new Error("network down") });
+    mockApiGet({
+      groups: [{ id: 7, name: "Trip", isFinalized: false, members: [member(1, "Alice")] }],
+      balances: new Error("network down"),
+    });
 
     renderDashboard();
-    await screen.findByText(/no groups yet/i);
+    await screen.findByText("Trip");
 
     expect(screen.queryByText("You owe")).not.toBeInTheDocument();
     expect(screen.queryByText(/settled up/i)).not.toBeInTheDocument();

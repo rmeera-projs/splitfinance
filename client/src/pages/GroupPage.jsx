@@ -6,10 +6,13 @@ import InsightsPanel from "../components/InsightsPanel";
 import ReceiptItemSplitter from "../components/ReceiptItemSplitter";
 import InviteLinkPanel from "../components/InviteLinkPanel";
 import MemberChip from "../components/MemberChip";
+import Avatar from "../components/Avatar";
+import ExpenseRow from "../components/ExpenseRow";
 import { useFriends } from "../hooks/useFriends";
 import { getSocket } from "../realtime/socket";
 import { parseAmountToCents, formatCents, centsToInputValue, splitEvenly } from "../utils/money";
 import { EMPTY_FILTERS, filterExpenses, hasActiveFilters } from "../utils/expenseFilters";
+import { groupByMonth } from "../utils/expenseMonths";
 import { exportGroupCsvs } from "../utils/csvExport";
 
 // Human-readable text for the "someone else changed this group" banner -
@@ -524,7 +527,7 @@ export default function GroupPage() {
   const setFilter = (key) => (e) => setFilters((current) => ({ ...current, [key]: e.target.value }));
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
+    <div className="animate-rise max-w-6xl mx-auto p-6">
       <Link to="/" className="text-sm text-emerald-600 hover:underline">
         &larr; Back to groups
       </Link>
@@ -542,13 +545,13 @@ export default function GroupPage() {
         <div className="flex gap-2 shrink-0">
           <button
             onClick={() => exportGroupCsvs(group)}
-            className="text-sm border px-3 py-1 rounded hover:bg-gray-50"
+            className="text-sm bg-white border px-3 py-1 rounded hover:bg-gray-100"
           >
             Export CSV
           </button>
           <button
             onClick={handleToggleFinalize}
-            className="text-sm border px-3 py-1 rounded hover:bg-gray-50"
+            className="text-sm bg-white border px-3 py-1 rounded hover:bg-gray-100"
           >
             {group.isFinalized ? "Reopen group" : "Finalize group"}
           </button>
@@ -556,7 +559,7 @@ export default function GroupPage() {
       </div>
 
       {activityNotice && (
-        <div className="mb-6 flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded px-3 py-2">
+        <div className="animate-rise mb-6 flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded px-3 py-2">
           <span>
             {nameFor(activityNotice.actorId)} {ACTIVITY_MESSAGES[activityNotice.type] || "made a change"}.
           </span>
@@ -587,13 +590,16 @@ export default function GroupPage() {
             {group.balances.length === 0 && (
               <p className="text-sm text-gray-500">Everyone is settled up 🎉</p>
             )}
-            <ul className="space-y-1">
+            <ul className="space-y-2">
               {group.balances.map((b) => (
-                <li key={balanceKey(b)} className="text-sm bg-white border rounded p-2">
+                <li key={balanceKey(b)} className="text-sm bg-white border rounded-xl shadow-sm p-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span>
-                      <span className="font-medium">{nameFor(b.from)}</span> owes{" "}
-                      <span className="font-medium">{nameFor(b.to)}</span> ${formatCents(b.amount)}
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Avatar user={{ id: b.from, name: nameFor(b.from) }} />
+                      <span>
+                        <span className="font-medium">{nameFor(b.from)}</span> owes{" "}
+                        <span className="font-medium">{nameFor(b.to)}</span> ${formatCents(b.amount)}
+                      </span>
                     </span>
                     {b.from === user.id && settlingKey !== balanceKey(b) && (
                       <button
@@ -606,7 +612,7 @@ export default function GroupPage() {
                   </div>
 
                   {settlingKey === balanceKey(b) && (
-                    <form onSubmit={(e) => handleSettleUp(e, b)} className="mt-2 space-y-2">
+                    <form onSubmit={(e) => handleSettleUp(e, b)} className="mt-2 space-y-2 animate-rise">
                       <label className="block text-xs text-gray-600" htmlFor={`settle-${balanceKey(b)}`}>
                         How much did you pay {nameFor(b.to)}? Less than ${formatCents(b.amount)} records a partial
                         payment.
@@ -677,12 +683,12 @@ export default function GroupPage() {
             ) : (
               <form onSubmit={handleAddMembers} className="flex gap-2">
                 <input
-                  className="flex-1 border rounded px-3 py-2 text-sm"
+                  className="flex-1 min-w-0 border rounded px-3 py-2 text-sm"
                   placeholder="Add by email or username, comma separated (must already have an account)"
                   value={memberIdentifiers}
                   onChange={(e) => setMemberIdentifiers(e.target.value)}
                 />
-                <button className="text-sm border px-3 py-2 rounded hover:bg-gray-50">
+                <button className="text-sm bg-white border px-3 py-2 rounded hover:bg-gray-100">
                   Add
                 </button>
               </form>
@@ -696,7 +702,7 @@ export default function GroupPage() {
                       key={friend.id}
                       type="button"
                       onClick={() => handleAddFriend(friend)}
-                      className="text-sm border border-dashed rounded-full px-3 py-1 hover:bg-gray-50"
+                      className="text-sm bg-white border border-dashed rounded-full px-3 py-1 hover:bg-gray-100"
                     >
                       + {friend.name}
                     </button>
@@ -722,13 +728,13 @@ export default function GroupPage() {
               </p>
             ) : (
             <form onSubmit={handleAddExpense} className="space-y-3">
-              <div className="bg-emerald-50 border border-emerald-200 rounded p-3 space-y-2">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
                 <label className="block text-sm font-medium text-emerald-900">
                   Describe it in plain English
                 </label>
                 <div className="flex gap-2">
                   <input
-                    className="flex-1 border rounded px-3 py-2"
+                    className="flex-1 min-w-0 border rounded px-3 py-2"
                     placeholder='e.g. "Dinner $60, I paid, split with Bob and Charlie"'
                     value={nlText}
                     onChange={(e) => setNlText(e.target.value)}
@@ -793,10 +799,10 @@ export default function GroupPage() {
               </button>
 
               {manualOpen && (
-                <div id="manual-expense-fields" className="space-y-3">
+                <div id="manual-expense-fields" className="space-y-3 animate-rise">
                 <div className="flex gap-2">
                   <input
-                    className="flex-1 border rounded px-3 py-2"
+                    className="flex-1 min-w-0 border rounded px-3 py-2"
                     placeholder="Description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
@@ -838,7 +844,7 @@ export default function GroupPage() {
                   </select>
                 </div>
 
-                <div className="space-y-1 bg-white border rounded p-3">
+                <div className="space-y-1 bg-white border rounded-xl shadow-sm p-3">
                   <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Split between</p>
                   {group.members.map((m) => {
                     const checked = splitMembers === null || splitMembers.includes(m.user.id);
@@ -879,7 +885,7 @@ export default function GroupPage() {
             <h2 className="font-semibold mb-2">Activity</h2>
 
             {group.expenses.length > 0 && (
-              <div className="bg-white border rounded p-3 mb-3 space-y-2 text-sm" role="search">
+              <div className="bg-white border rounded-xl shadow-sm p-3 mb-5 space-y-2 text-sm" role="search">
                 <input
                   className="w-full border rounded px-2 py-1"
                   placeholder="Search expenses"
@@ -957,14 +963,17 @@ export default function GroupPage() {
               <p className="text-sm text-gray-500">No expenses match these filters.</p>
             )}
 
+            {groupByMonth(visibleExpenses).map((month) => (
+            <div key={month.key} className="mb-5">
+            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{month.label}</h3>
             <ul className="space-y-2">
-              {visibleExpenses.map((exp) =>
+              {month.expenses.map((exp, i) =>
                 editingId === exp.id ? (
-                  <li key={exp.id} className="bg-white border rounded p-3 text-sm">
+                  <li key={exp.id} className="bg-white border rounded-xl shadow-sm p-3 text-sm">
                     <form onSubmit={(e) => handleSaveEdit(e, exp.id)} className="space-y-2">
                       <div className="flex gap-2">
                         <input
-                          className="flex-1 border rounded px-2 py-1"
+                          className="flex-1 min-w-0 border rounded px-2 py-1"
                           placeholder="Description"
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
@@ -1036,7 +1045,7 @@ export default function GroupPage() {
                         <button
                           type="button"
                           onClick={cancelEdit}
-                          className="text-xs border px-3 py-1 rounded hover:bg-gray-50"
+                          className="text-xs bg-white border px-3 py-1 rounded hover:bg-gray-100"
                         >
                           Cancel
                         </button>
@@ -1044,45 +1053,22 @@ export default function GroupPage() {
                     </form>
                   </li>
                 ) : (
-                  <li key={exp.id} className="bg-white border rounded p-3 text-sm flex items-start justify-between gap-2">
-                    <div>
-                      <span className="font-medium">{exp.payer.name}</span> paid{" "}
-                      <span className="font-medium">${formatCents(exp.amount)}</span> for{" "}
-                      {exp.description}
-                      {exp.category && categories.length > 0 && (
-                        <select
-                          value={exp.category}
-                          onChange={(e) => handleCategoryChange(exp.id, e.target.value)}
-                          title="Change category"
-                          className="ml-2 inline-block text-xs bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full align-middle border-0 cursor-pointer"
-                        >
-                          {categories.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      {exp.category && categories.length === 0 && (
-                        <span className="ml-2 inline-block text-xs bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full align-middle">
-                          {exp.category}
-                        </span>
-                      )}
-                    </div>
-                    {exp.payer.id === user.id && !group.isFinalized && (
-                      <div className="flex gap-2 shrink-0 text-xs">
-                        <button onClick={() => startEdit(exp)} className="text-emerald-600 hover:underline">
-                          Edit
-                        </button>
-                        <button onClick={() => handleDeleteExpense(exp.id)} className="text-red-600 hover:underline">
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </li>
+                  <ExpenseRow
+                    key={exp.id}
+                    index={i}
+                    expense={exp}
+                    isMine={exp.payer.id === user.id}
+                    canEdit={exp.payer.id === user.id && !group.isFinalized}
+                    categories={categories}
+                    onEdit={() => startEdit(exp)}
+                    onDelete={() => handleDeleteExpense(exp.id)}
+                    onCategoryChange={(category) => handleCategoryChange(exp.id, category)}
+                  />
                 )
               )}
             </ul>
+            </div>
+            ))}
           </section>
         </div>
       </div>

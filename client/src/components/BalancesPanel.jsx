@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import Avatar from "./Avatar";
 import { formatCents } from "../utils/money";
 
 // What the user owes, and is owed, per person across all their groups.
@@ -21,17 +23,43 @@ function describe(amount) {
 
 // The two headline figures, on their own: the home page shows just these,
 // the Balances page shows them above the per-person breakdown.
+// A zero is grey: a red "$0.00" reads as a problem when it's the opposite.
+function Total({ label, amount, tone, tint, icon: Icon }) {
+  return (
+    <div className="flex items-center justify-between gap-2 bg-white border rounded-xl shadow-sm p-4 animate-rise">
+      <div className="min-w-0">
+        <p className="text-sm text-gray-500">{label}</p>
+        <p className={`text-2xl font-semibold tabular-nums ${amount === 0 ? "text-gray-400" : tone}`}>
+          ${formatCents(amount)}
+        </p>
+      </div>
+      <span
+        aria-hidden="true"
+        className={`hidden sm:flex p-2 rounded-full ${amount === 0 ? "bg-gray-100 text-gray-400" : tint}`}
+      >
+        <Icon size={20} />
+      </span>
+    </div>
+  );
+}
+
 export function BalanceTotals({ balances }) {
   return (
     <div className="grid grid-cols-2 gap-3">
-      <div className="bg-white border rounded-xl p-4">
-        <p className="text-sm text-gray-500">{"You're owed"}</p>
-        <p className="text-2xl font-semibold text-emerald-700">${formatCents(balances.totalOwedToYou)}</p>
-      </div>
-      <div className="bg-white border rounded-xl p-4">
-        <p className="text-sm text-gray-500">You owe</p>
-        <p className="text-2xl font-semibold text-red-700">${formatCents(balances.totalYouOwe)}</p>
-      </div>
+      <Total
+        label="You're owed"
+        amount={balances.totalOwedToYou}
+        tone="text-emerald-700"
+        tint="bg-emerald-100 text-emerald-700"
+        icon={ArrowDownLeft}
+      />
+      <Total
+        label="You owe"
+        amount={balances.totalYouOwe}
+        tone="text-red-700"
+        tint="bg-red-100 text-red-700"
+        icon={ArrowUpRight}
+      />
     </div>
   );
 }
@@ -53,7 +81,9 @@ export default function BalancesPanel({ balances }) {
         {people.map((person) => {
           const net = describe(person.net);
           return (
-            <li key={person.user.id} className="bg-white border rounded-lg p-3">
+            <li key={person.user.id} className="flex gap-3 bg-white border rounded-xl shadow-sm p-3 animate-rise">
+              <Avatar user={person.user} size="md" />
+              <div className="min-w-0">
               <p className="text-sm">
                 <span className="font-medium">{person.user.name}</span>{" "}
                 <span className={net.tone}>
@@ -88,6 +118,7 @@ export default function BalancesPanel({ balances }) {
                   </Link>
                 </p>
               )}
+              </div>
             </li>
           );
         })}

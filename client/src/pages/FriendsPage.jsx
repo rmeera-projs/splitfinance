@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useFriends } from "../hooks/useFriends";
+import Avatar from "../components/Avatar";
 import FriendLinkPanel from "../components/FriendLinkPanel";
 
 function Person({ user, children }) {
   return (
-    <li className="flex items-center justify-between gap-3 bg-white border rounded-lg px-3 py-2">
-      <span className="min-w-0">
-        <span className="font-medium">{user.name}</span>
-        <span className="text-sm text-gray-400"> @{user.username}</span>
+    <li className="animate-rise flex items-center justify-between gap-3 bg-white border rounded-xl shadow-sm px-3 py-2">
+      <span className="flex items-center gap-3 min-w-0">
+        <Avatar user={user} size="md" />
+        <span className="min-w-0">
+          <span className="font-medium">{user.name}</span>
+          <span className="text-sm text-gray-500"> @{user.username}</span>
+        </span>
       </span>
       <span className="flex gap-2 shrink-0">{children}</span>
     </li>
@@ -34,7 +38,7 @@ export default function FriendsPage() {
 
   if (user?.isDemo) {
     return (
-      <div className="max-w-2xl mx-auto p-6">
+      <div className="animate-rise max-w-2xl mx-auto p-6">
         <h1 className="text-2xl font-bold mb-2">Friends</h1>
         <p className="text-gray-600">
           Demo accounts can&apos;t add friends. Sign up for a free account to add the people you split with.
@@ -43,10 +47,10 @@ export default function FriendsPage() {
     );
   }
 
-  const button = "text-sm border px-3 py-1 rounded hover:bg-gray-50";
+  const button = "text-sm bg-white border px-3 py-1 rounded hover:bg-gray-100";
 
   return (
-    <div className="max-w-2xl mx-auto p-6 space-y-8">
+    <div className="animate-rise max-w-2xl mx-auto p-6 space-y-8">
       <h1 className="text-2xl font-bold">Friends</h1>
       {error && <p className="text-sm text-red-600">{error}</p>}
 

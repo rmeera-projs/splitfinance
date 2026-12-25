@@ -40,7 +40,7 @@ export default function AssistantChat() {
   }
 
   return (
-    <div className="bg-white border rounded-lg p-3 flex flex-col gap-3">
+    <div className="bg-white border rounded-xl shadow-sm p-3 flex flex-col gap-3">
       {messages.length === 0 && (
         <p className="text-sm text-gray-500">
           Ask about your balances or spending - e.g. {'"who do I owe the most?"'} or {'"how much did I spend on food this month?"'}
@@ -69,7 +69,7 @@ export default function AssistantChat() {
 
       <form onSubmit={handleSubmit} className="flex gap-2">
         <input
-          className="flex-1 border rounded px-3 py-1.5 text-sm"
+          className="flex-1 min-w-0 border rounded px-3 py-1.5 text-sm"
           placeholder="Ask a question…"
           value={input}
           onChange={(e) => setInput(e.target.value)}

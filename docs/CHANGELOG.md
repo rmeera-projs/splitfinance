@@ -3,6 +3,16 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] A new look - expenses are rows with a category icon, who paid, the date
+  (never shown before) and a right-aligned amount, grouped by month, with
+  category, edit and delete behind a "..." button. People get a coloured
+  initials avatar that's the same everywhere, and each group card on the home
+  page says where you stand in it, added up from the balances the server
+  already sends. Cards sit on a soft grey page, a zero balance is grey
+  instead of red, and the font is Inter, served from this site so the
+  Content-Security-Policy didn't need loosening. Pages, rows, menus and
+  charts animate in with plain CSS, all switched off for anyone whose system
+  asks for reduced motion
 - [x] A tidier home page - home now shows just what you're owed and what you
   owe in total, your groups as cards, and a New group box. The per-person
   breakdown, spending charts and the "ask about your balances" assistant

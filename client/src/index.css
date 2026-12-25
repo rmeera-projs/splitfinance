@@ -1,3 +1,44 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+  }
+
+  button,
+  a {
+    @apply transition duration-150;
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  input,
+  select,
+  textarea {
+    @apply transition-shadow duration-150;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible,
+  a:focus-visible {
+    @apply outline-none ring-2 ring-emerald-500/50;
+  }
+}
+
+/* Someone who has asked their system for less motion gets none: every
+   animation lands on its final frame at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

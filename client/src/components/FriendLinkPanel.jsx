@@ -43,14 +43,14 @@ export default function FriendLinkPanel() {
   }
 
   return (
-    <div className="border rounded-lg bg-white p-4">
+    <div className="bg-white border rounded-xl shadow-sm p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">Your friend link</h2>
         <button
           type="button"
           onClick={handleCreate}
           disabled={busy}
-          className="text-sm border px-3 py-1.5 rounded hover:bg-gray-50 disabled:opacity-50"
+          className="text-sm bg-white border px-3 py-1.5 rounded hover:bg-gray-100 disabled:opacity-50"
         >
           {link ? "New link" : "Create link"}
         </button>

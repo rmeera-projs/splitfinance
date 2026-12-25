@@ -44,7 +44,7 @@ export default function FriendLinkPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-sm bg-white p-8 rounded-xl shadow text-center">
+      <div className="w-full max-w-sm bg-white p-8 rounded-xl shadow animate-rise text-center">
         <p className="text-sm font-semibold text-emerald-700 mb-4">SplitFinance</p>
 
         {!owner && !error && <p className="text-gray-500">Loading…</p>}

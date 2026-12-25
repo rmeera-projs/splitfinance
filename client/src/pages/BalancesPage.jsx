@@ -26,7 +26,7 @@ export default function BalancesPage() {
   }, []);
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
+    <div className="animate-rise max-w-6xl mx-auto p-6">
       <h1 className="text-2xl font-bold mb-6">Balances &amp; spending</h1>
 
       {/* Same split as a group page: the figures in the main column, the
