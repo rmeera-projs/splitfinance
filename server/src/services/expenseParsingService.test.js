@@ -21,7 +21,7 @@ describe("parseExpenseText", () => {
 
     const result = await parseExpenseText("Dinner $60, Bob paid, split with everyone", MEMBERS, ALICE_ID, { client });
 
-    expect(result).toEqual({ description: "Dinner", amount: 6000, currency: "CAD", payerId: 2, splitWithIds: [1, 2, 3] });
+    expect(result).toEqual({ description: "Dinner", amount: 6000, currency: "CAD", payerId: 2, splitWithIds: null });
   });
 
   test("includes the member list and marks the current user in the prompt", async () => {
@@ -64,6 +64,19 @@ describe("parseExpenseText", () => {
     const result = await parseExpenseText("Pizza $20 split between me and Bob", MEMBERS, ALICE_ID, { client });
 
     expect(result.splitWithIds).toEqual([1, 2]);
+  });
+
+  // The model lists everyone but Alice, who paid. null means the whole group.
+  test.each([
+    ["Alice paid $60 for the uber and was split by everyone equally", null],
+    ["Uber $60, Alice paid, split equally between everyone", null],
+    ["Uber $60, Alice paid, split with everybody", null],
+    ["Uber $60, Alice paid, split with everyone except Alice", [2, 3]],
+    ["Uber $60, Alice paid, split with everyone else", [2, 3]],
+    ["Uber $60, Alice paid, split between Bob and Charlie", [2, 3]],
+  ])("who splits it: %s", async (text, expected) => {
+    const client = mockClient(async () => ({ text: '{"description": "Uber", "amount": 60, "payerId": 1, "splitWithIds": [2, 3]}' }));
+    expect((await parseExpenseText(text, MEMBERS, ALICE_ID, { client })).splitWithIds).toEqual(expected);
   });
 
   test("falls back to a plain-text guess when the model's amount is missing/invalid", async () => {

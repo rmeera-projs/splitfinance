@@ -56,7 +56,7 @@ function buildPrompt(text, members, currentUserId) {
     'for €; a plain $ is "CAD", and "USD" only if it says US. null if it gives no currency\n' +
     '- "payerId" is one of the member ids above, matched by name - null if the sentence doesn\'t say who paid\n' +
     '- "splitWithIds" is the list of member ids to split the cost between, matched by name - null if the ' +
-    "sentence doesn't specify (meaning split with everyone, which the caller decides, not you)\n\n" +
+    "sentence doesn't specify, or says everyone (which includes whoever paid)\n\n" +
     `Sentence: "${text}"\nJSON:`
   );
 }
@@ -82,6 +82,16 @@ function sanitizeIds(ids, validIds) {
   return filtered.length > 0 ? filtered : null;
 }
 
+// "Alice paid, split by everyone" includes Alice, but models tend to list only
+// the others, which would have them pay for her share. So when the sentence
+// says everyone and leaves nobody out, the model's list isn't used.
+const SPLIT_WITH_EVERYONE = /\b(?:split|shared?|divided?)\s+(?:\w+\s+){0,3}(?:everyone|everybody|all of us|the whole group)\b/i;
+const LEAVES_SOMEONE_OUT = /\b(?:except|excluding|exclude|but|without|not|minus|besides|other than|apart from|else)\b|n't\b/i;
+
+function saysEveryone(text) {
+  return SPLIT_WITH_EVERYONE.test(text) && !LEAVES_SOMEONE_OUT.test(text);
+}
+
 function sanitizeResult(parsed, members, text) {
   if (!parsed || typeof parsed !== "object") return null;
 
@@ -100,7 +110,7 @@ function sanitizeResult(parsed, members, text) {
     amount,
     currency: resolveCurrency(parsed.currency, text),
     payerId,
-    splitWithIds: sanitizeIds(parsed.splitWithIds, validIds),
+    splitWithIds: saysEveryone(text) ? null : sanitizeIds(parsed.splitWithIds, validIds),
   };
 }
 

@@ -3,6 +3,8 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] "Split by everyone" includes whoever paid - the plain-English box could
+  leave the payer out, so the others covered their share
 - [x] Canadian dollars by default - balances and splits are in CAD, new
   expenses start in it, and US dollars are now one of the currencies you can
   convert from. Expenses entered as a plain "$" keep their number; ones that
