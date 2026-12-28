@@ -2,21 +2,21 @@
 
 See the main [README](../README.md) for the product overview.
 
-926 tests across three layers, deliberately rather than incidentally: a
+941 tests across three layers, deliberately rather than incidentally: a
 fast mocked layer for logic, a real-database layer for everything mocks
 structurally can't prove, and a browser layer for the flows a user actually
 performs.
 
 | Layer | Count | What's real | What's mocked |
 |---|---|---|---|
-| Unit | 778 (415 backend, 363 frontend) | the Express app, React components | Prisma, Cohere, Resend, exchange rates, the socket |
-| Integration | 121 | Postgres, Prisma, migrations, the whole request path | Cohere, Resend, exchange rates only |
+| Unit | 792 (428 backend, 364 frontend) | the Express app, React components | Prisma, Cohere, Resend, exchange rates, the socket |
+| Integration | 122 | Postgres, Prisma, migrations, the whole request path | Cohere, Resend, exchange rates only |
 | End-to-end | 27 | everything — real browser, real API, real database | exchange rates |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
-cd server && npm test        # 415 (Jest + Supertest, Prisma mocked)
-cd client && npm test        # 363 (Vitest + React Testing Library)
+cd server && npm test        # 428 (Jest + Supertest, Prisma mocked)
+cd client && npm test        # 364 (Vitest + React Testing Library)
 ```
 
 ### Coverage

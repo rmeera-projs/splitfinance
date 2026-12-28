@@ -54,14 +54,14 @@ test("capture dashboard, balances and group views", async ({ page, browser }) =>
 
   const expenses = [
     ["Airbnb - 4 nights", "820", "Travel"],
-    ["Tapas at Quimet", "60", "Food & Drink", "EUR"], // $64.50 at the rate below
+    ["Tapas at Quimet", "60", "Food & Drink", "EUR"], // $92.40 at the rate below
     ["Sagrada Familia tickets", "52", "Entertainment"],
     ["Airport taxi", "38.40", "Transportation"],
   ];
   // Categories are set by hand: this stack has no Cohere key, so everything
   // would otherwise be "Other", which isn't what a real group looks like.
-  await fixedRate(page, "EUR", 1075000);
-  for (const [description, amount, category, currency = "USD"] of expenses) {
+  await fixedRate(page, "EUR", 1540000);
+  for (const [description, amount, category, currency = "CAD"] of expenses) {
     await addExpense(page, description, amount, currency);
     const row = page.getByRole("listitem").filter({ hasText: description });
     await row.getByRole("button", { name: `Options for ${description}` }).click();

@@ -127,11 +127,11 @@ model Expense {
   paidBy             Int      @map("paid_by")
   /// Integer cents, not dollars - $10.23 is stored as 1023. See
   /// src/utils/money.js for why money never touches a float here.
-  /// Always US dollars, and the only figure balances are worked out from.
+  /// Always Canadian dollars, and the only figure balances are worked out from.
   amount             Int
-  /// What was actually paid, when that wasn't dollars: cents of
+  /// What was actually paid, when that wasn't Canadian dollars: cents of
   /// originalCurrency, and the rate used, in millionths of a dollar per unit
-  /// (1 EUR = $1.069 is 1069000). A record of where `amount` came from -
+  /// (1 EUR = $1.535 is 1535000). A record of where `amount` came from -
   /// never recalculated from, so a balance can't move with the market. All
   /// three are null for a dollar expense (a CHECK constraint in the
   /// migration keeps them together).
@@ -244,7 +244,7 @@ model Friendship {
 // used, so nothing ever needs an old one.
 model ExchangeRate {
   currency   String   @id
-  /// Millionths of a US dollar per one unit - see Expense.exchangeRateMicros.
+  /// Millionths of a Canadian dollar per one unit - see Expense.exchangeRateMicros.
   rateMicros Int      @map("rate_micros")
   /// The day the rate is for, as YYYY-MM-DD. Only ever displayed.
   rateDate   String   @map("rate_date")

@@ -173,10 +173,10 @@ component and one [aggregation utility](../client/src/utils/insights.js):
 
 ## 💱 Other Currencies
 
-An expense can be entered in EUR, GBP, CAD, AUD, CHF, MXN or INR. It's
-converted to dollars **once, when it's saved**, and never again: balances that
+An expense can be entered in USD, EUR, GBP, AUD, CHF, MXN or INR. It's
+converted to Canadian dollars **once, when it's saved**, and never again: balances that
 followed the market would change what people owe every day and could unsettle
-a settled group. `expenses.amount` and every split stay dollars, so nothing
+a settled group. `expenses.amount` and every split stay Canadian dollars, so nothing
 that works out balances knows other currencies exist. The original amount,
 currency and rate sit in three columns beside it, for display and so an edit
 can reuse the rate.
@@ -195,6 +195,8 @@ can reuse the rate.
   the receipt reader say which currency they saw, so ¥5000 gets a message
   rather than becoming $5000. Yen isn't supported because every amount in the
   app has two decimal places
+- **A plain "$" is Canadian.** Language models tend to call it USD, so the
+  sentence parser only believes that when the sentence says US
 
 ## 🔌 Live Updates with WebSockets
 

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import Avatar from "./Avatar";
+import { BASE_CURRENCY } from "../utils/currencies";
 import { formatCents } from "../utils/money";
 
 // What the user owes, and is owed, per person across all their groups.
@@ -30,7 +31,8 @@ function Total({ label, amount, tone, tint, icon: Icon }) {
       <div className="min-w-0">
         <p className="text-sm text-gray-500">{label}</p>
         <p className={`text-2xl font-semibold tabular-nums ${amount === 0 ? "text-gray-400" : tone}`}>
-          ${formatCents(amount)}
+          ${formatCents(amount)}{" "}
+          <span className="text-xs font-normal text-gray-500">{BASE_CURRENCY}</span>
         </p>
       </div>
       <span

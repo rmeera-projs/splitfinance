@@ -1,16 +1,16 @@
 import { formatCents, parseAmountToCents } from "./money";
 
-// The currencies an expense can be entered in. Balances are always US
-// dollars; anything else is converted once, when the expense is saved, and
+// The currencies an expense can be entered in. Balances are always
+// Canadian dollars; anything else is converted once, when the expense is saved, and
 // never again - otherwise what people owe would change with the market.
 //
 // Mirrors server/src/utils/currencies.js, which also says why yen isn't here.
-export const BASE_CURRENCY = "USD";
+export const BASE_CURRENCY = "CAD";
 export const CURRENCIES = [
-  { code: "USD", name: "US dollar", symbol: "$" },
+  { code: "CAD", name: "Canadian dollar", symbol: "$" },
+  { code: "USD", name: "US dollar", symbol: "US$" },
   { code: "EUR", name: "Euro", symbol: "€" },
   { code: "GBP", name: "British pound", symbol: "£" },
-  { code: "CAD", name: "Canadian dollar", symbol: "CA$" },
   { code: "AUD", name: "Australian dollar", symbol: "A$" },
   { code: "CHF", name: "Swiss franc", symbol: "CHF " },
   { code: "MXN", name: "Mexican peso", symbol: "MX$" },
@@ -29,8 +29,8 @@ export function formatMoney(cents, code = BASE_CURRENCY) {
   return `${currencySymbol(code)}${formatCents(cents)}`;
 }
 
-// Rates are integer millionths of a dollar per unit: 1 EUR = $1.069 is
-// 1069000. The largest product possible (both at the Int limit) is still well
+// Rates are integer millionths of a dollar per unit: 1 EUR = $1.535 is
+// 1535000. The largest product possible (both at the Int limit) is still well
 // inside what a JavaScript number holds exactly for any real rate.
 export function convertToDollars(cents, rateMicros) {
   return Math.round((cents * rateMicros) / 1e6);
@@ -64,12 +64,12 @@ export function allocate(total, weights) {
   return parts.map((p) => p.share);
 }
 
-// Works out what an expense form comes to, in dollars.
+// Works out what an expense form comes to, in Canadian dollars.
 //
 // `dollars` is what the person typed as the dollar figure (what their bank
 // charged, say), or null to use the rate. Returns { error } or
 // { total, original }: `total` is dollar cents, and `original` is what to
-// record about the currency - null for a dollar expense.
+// record about the currency - null for a Canadian one.
 export function resolveTotal({ amount, currency, dollars, rateMicros }) {
   const cents = parseAmountToCents(amount);
   if (cents === null || cents <= 0) return { error: "Enter a valid amount, like 12.34" };
@@ -77,13 +77,13 @@ export function resolveTotal({ amount, currency, dollars, rateMicros }) {
 
   if (dollars !== null) {
     const total = parseAmountToCents(dollars);
-    if (total === null || total <= 0) return { error: "Enter what it came to in dollars, like 12.34" };
+    if (total === null || total <= 0) return { error: "Enter what it came to in Canadian dollars, like 12.34" };
     // The rate that figure implies, so a later edit to the amount can use it.
     const implied = Math.max(1, Math.round((total * 1e6) / cents));
     return { total, original: { amount: cents, currency, rateMicros: implied } };
   }
 
-  if (!rateMicros) return { error: "Enter what it came to in dollars" };
+  if (!rateMicros) return { error: "Enter what it came to in Canadian dollars" };
   const total = convertToDollars(cents, rateMicros);
   if (total <= 0) return { error: "That comes to less than one cent" };
   return { total, original: { amount: cents, currency, rateMicros } };

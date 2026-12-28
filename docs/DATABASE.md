@@ -23,8 +23,8 @@ exchange_rates         (currency, rate_micros, rate_date, fetched_at)
 
 ¹ `INTEGER`, holding **cents** rather than dollars — see Money below.
 ² Cents of `original_currency`. This and the two columns after it are all
-`NULL` for a dollar expense, or all set (a `CHECK` constraint). Rates are
-integers too: millionths of a dollar per unit. See
+`NULL` for a Canadian dollar expense, or all set (a `CHECK` constraint). Rates are
+integers too: millionths of a Canadian dollar per unit. See
 [Other Currencies](ARCHITECTURE.md#-other-currencies) in ARCHITECTURE.md.
 
 `users.email_verified_at` is `NULL` until the address is confirmed. It gates

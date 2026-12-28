@@ -138,7 +138,7 @@ describe("POST /api/expenses", () => {
   });
 
   test.each([
-    ["dollars", { amount: 100, currency: "USD", rateMicros: 1000000 }],
+    ["Canadian dollars", { amount: 100, currency: "CAD", rateMicros: 1000000 }],
     ["an unsupported currency", { amount: 100, currency: "JPY", rateMicros: 6400 }],
     ["no rate", { amount: 100, currency: "EUR" }],
     ["a zero rate", { amount: 100, currency: "EUR", rateMicros: 0 }],

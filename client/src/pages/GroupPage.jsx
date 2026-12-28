@@ -202,7 +202,7 @@ export default function GroupPage() {
     if (code && !isSupportedCurrency(code)) {
       changeAmount("");
       changeCurrency(BASE_CURRENCY);
-      return `That looks like it's in ${code}, which isn't supported yet. Enter what it came to in dollars instead.`;
+      return `That looks like it's in ${code}, which isn't supported yet. Enter what it came to in Canadian dollars instead.`;
     }
     changeAmount(centsToInputValue(cents));
     if (code) changeCurrency(code);
@@ -663,7 +663,10 @@ export default function GroupPage() {
             you opened the group for), then the work, then the charts. */}
         <aside className="contents lg:block lg:order-2 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
           <section className="order-1 mb-8">
-            <h2 className="font-semibold mb-2">Balances</h2>
+            <div className="flex items-baseline justify-between mb-2">
+              <h2 className="font-semibold">Balances</h2>
+              <span className="text-xs text-gray-500">in {BASE_CURRENCY}</span>
+            </div>
             {group.balances.length === 0 && (
               <p className="text-sm text-gray-500">Everyone is settled up 🎉</p>
             )}
@@ -1050,7 +1053,7 @@ export default function GroupPage() {
                               the other currency and out again could move a
                               cent, so here they stay dollars. */}
                           {editSplitType === "exact" && editCurrency !== BASE_CURRENCY && (
-                            <p className="text-xs text-gray-500">Each person&apos;s share, in dollars</p>
+                            <p className="text-xs text-gray-500">Each person&apos;s share, in Canadian dollars</p>
                           )}
                           {group.members.map((m) => (
                             <div key={m.user.id} className="flex items-center gap-2 text-xs">

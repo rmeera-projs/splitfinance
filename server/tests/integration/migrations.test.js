@@ -112,6 +112,59 @@ describe("every migration is reversible", () => {
   );
 });
 
+describe("the move to Canadian dollars", () => {
+  const NAME = "20261228010000_base_currency_cad";
+  const expenses = () =>
+    scratch.$queryRawUnsafe(
+      `SELECT amount, original_amount AS paid, original_currency AS currency, exchange_rate_micros AS rate,
+         (SELECT array_agg(amount_owed ORDER BY id) FROM expense_splits WHERE expense_id = e.id) AS splits
+       FROM expenses e ORDER BY id`
+    );
+
+  // Runs after the suite above has emptied the scratch database, and leaves it
+  // empty for the one below.
+  test(
+    "converts what was in US dollars, and nothing else",
+    async () => {
+      const before = migrations.slice(0, migrations.indexOf(NAME));
+      for (const name of before) applyUp(name);
+      for (const statement of [
+        `INSERT INTO users (id, name, username, email, password_hash) VALUES
+           (1, 'Alice', 'alice', 'alice@example.com', 'x'), (2, 'Bob', 'bob', 'bob@example.com', 'x'),
+           (3, 'Carol', 'carol', 'carol@example.com', 'x')`,
+        `INSERT INTO groups (id, name, created_by) VALUES (1, 'Trip', 1)`,
+        `INSERT INTO expenses (id, group_id, paid_by, amount, description, original_amount, original_currency, exchange_rate_micros) VALUES
+           (1, 1, 1, 1000, 'Plain', NULL, NULL, NULL),
+           (2, 1, 1, 6414, 'Euros', 6000, 'EUR', 1069000),
+           (3, 1, 1, 697, 'Canadian', 1000, 'CAD', 696573),
+           (4, 1, 1, 2147483647, 'Absurd', 2147483647, 'GBP', 1000000)`,
+        `INSERT INTO expense_splits (expense_id, user_id, amount_owed) VALUES
+           (1, 1, 334), (1, 2, 333), (1, 3, 333), (2, 1, 2138), (2, 2, 2138), (2, 3, 2138),
+           (3, 1, 233), (3, 2, 232), (3, 3, 232), (4, 1, 2147483647)`,
+        `INSERT INTO exchange_rates VALUES ('EUR', 1069000, '2026-12-28', now())`,
+      ]) {
+        await scratch.$executeRawUnsafe(statement);
+      }
+
+      applyUp(NAME);
+
+      const plain = { amount: 1000, paid: null, currency: null, rate: null };
+      const rows = await expenses();
+      expect(rows[0]).toEqual({ ...plain, splits: [334, 333, 333] });
+      expect(rows[1]).toEqual({ amount: 9208, paid: 6000, currency: "EUR", rate: 1534656, splits: [3070, 3069, 3069] });
+      expect(rows[2]).toEqual({ ...plain, splits: [334, 333, 333] });
+      expect(rows[3].amount).toBe(2147483647);
+      expect(await scratch.$queryRawUnsafe("SELECT * FROM exchange_rates")).toEqual([]);
+
+      applyDown(NAME);
+      expect((await expenses())[1]).toMatchObject({ amount: 6414, rate: 1069000, splits: [2138, 2138, 2138] });
+
+      for (const name of [...before].reverse()) applyDown(name);
+    },
+    300000
+  );
+});
+
 describe("the integer-cents migration specifically", () => {
   // The one down migration with real arithmetic in it rather than a DROP.
   // Worth its own test because a rounding error here would silently

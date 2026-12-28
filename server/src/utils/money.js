@@ -42,7 +42,7 @@ function numberToCents(value) {
 }
 
 // Cents -> a plain decimal string for display ("1023" -> "10.23"). No
-// currency symbol: every balance is in dollars, and callers add their own "$".
+// currency symbol: every balance is in Canadian dollars, and callers add their own "$".
 function formatCents(cents) {
   const negative = cents < 0;
   const abs = Math.abs(Math.trunc(cents));

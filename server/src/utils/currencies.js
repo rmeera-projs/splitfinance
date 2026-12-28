@@ -1,16 +1,17 @@
-// The currencies an expense can be entered in. Balances are always US
-// dollars; anything else is converted once, when the expense is saved.
+// The currencies an expense can be entered in. Balances are always
+// Canadian dollars; anything else is converted once, when the expense is saved.
 //
 // Every one of these has two decimal places, which the whole app assumes
 // (an amount is "cents"). Yen has none and Kuwaiti dinar has three, so adding
 // either means teaching money.js about decimals first.
 //
 // Mirrored by client/src/utils/currencies.js.
-const BASE_CURRENCY = "USD";
-const FOREIGN_CURRENCIES = ["EUR", "GBP", "CAD", "AUD", "CHF", "MXN", "INR"];
+const BASE_CURRENCY = "CAD";
+const FOREIGN_CURRENCIES = ["USD", "EUR", "GBP", "AUD", "CHF", "MXN", "INR"];
 
 // How people write a currency next to a number. Yen is here although it isn't
 // supported: recognising it is what stops "¥5000" being read as $5000.
+// A bare "$" or "dollars" means Canadian, so the longer forms come first.
 const WORDS = [
   ["US$", "USD"],
   ["CA$", "CAD"],
@@ -18,13 +19,21 @@ const WORDS = [
   ["AU$", "AUD"],
   ["A$", "AUD"],
   ["MX$", "MXN"],
-  ["$", "USD"],
+  ["$", "CAD"],
   ["€", "EUR"],
   ["£", "GBP"],
   ["₹", "INR"],
   ["¥", "JPY"],
-  ["dollars", "USD"],
-  ["dollar", "USD"],
+  ["US dollars", "USD"],
+  ["US dollar", "USD"],
+  ["American dollars", "USD"],
+  ["American dollar", "USD"],
+  ["Australian dollars", "AUD"],
+  ["Australian dollar", "AUD"],
+  ["Canadian dollars", "CAD"],
+  ["Canadian dollar", "CAD"],
+  ["dollars", "CAD"],
+  ["dollar", "CAD"],
   ["euros", "EUR"],
   ["euro", "EUR"],
   ["pounds", "GBP"],

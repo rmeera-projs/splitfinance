@@ -53,7 +53,7 @@ function toCsv(rows) {
 
 // One row per expense, with a column per member for their individual split
 // (blank when that member wasn't part of it) rather than folding the split
-// into a single ambiguous "amount" column. Amounts are dollars; the last two
+// into a single ambiguous "amount" column. Amounts are Canadian dollars; the last two
 // columns say what was paid when that was another currency, and come last so
 // adding them didn't move any column an existing spreadsheet refers to.
 export function buildExpensesCsv(group) {

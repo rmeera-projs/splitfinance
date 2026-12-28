@@ -3,6 +3,11 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] Canadian dollars by default - balances and splits are in CAD, new
+  expenses start in it, and US dollars are now one of the currencies you can
+  convert from. Expenses entered as a plain "$" keep their number; ones that
+  had been converted to US dollars were converted to Canadian. A "$" in the
+  plain-English box means Canadian unless it says US
 - [x] Expenses in other currencies - enter one in euros, pounds, Canadian or
   Australian dollars, Swiss francs, pesos or rupees, see what it comes to in
   dollars before saving, and swap in what your bank charged if it differs.

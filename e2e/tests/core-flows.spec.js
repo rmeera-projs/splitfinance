@@ -136,7 +136,7 @@ test("shows per-person balances across groups for both people", async ({ page, b
 
   // Home has just the totals, and the way to the detail.
   await page.goto("/");
-  await expect(page.getByText("$15.00", { exact: true })).toBeVisible();
+  await expect(page.getByText("$15.00 CAD", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Balances Club.*You're owed \$15\.00/ })).toBeVisible();
   await page.getByRole("link", { name: /See balances & spending/ }).click();
   await page.waitForURL("/balances");
@@ -643,7 +643,7 @@ test("on a phone the charts come after the expenses, on a desktop beside them", 
 
 // The whole loop: what the form promises is what's saved, what the other
 // person sees, and what they owe - and it's still that after an edit.
-test("an expense in euros is saved in dollars and stays at its rate", async ({ page, browser }) => {
+test("an expense in euros is saved in Canadian dollars and stays at its rate", async ({ page, browser }) => {
   const other = uniqueUser("abroad");
   const otherContext = await browser.newContext();
   const otherPage = await otherContext.newPage();

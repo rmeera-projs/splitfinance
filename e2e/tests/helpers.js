@@ -91,7 +91,7 @@ async function fixedRate(page, currency, rateMicros) {
         "access-control-allow-origin": new URL(page.url()).origin,
         "access-control-allow-credentials": "true",
       },
-      json: { base: "USD", rates: [{ currency, rateMicros, date: "2026-12-28" }] },
+      json: { base: "CAD", rates: [{ currency, rateMicros, date: "2026-12-28" }] },
     })
   );
 }

@@ -1380,7 +1380,7 @@ describe("GroupPage - other currencies", () => {
     const base = api.get.getMockImplementation();
     api.get.mockImplementation((url) => {
       if (url !== "/rates") return base(url);
-      return rates ? Promise.resolve({ data: { base: "USD", rates } }) : Promise.reject(new Error("down"));
+      return rates ? Promise.resolve({ data: { base: "CAD", rates } }) : Promise.reject(new Error("down"));
     });
   }
 
@@ -1408,7 +1408,7 @@ describe("GroupPage - other currencies", () => {
 
   test("shows the dollar figure first, then saves exactly that", async () => {
     const user = await startEuroExpense();
-    expect(await screen.findByText("$64.14")).toBeInTheDocument();
+    expect(await screen.findByText("$64.14 CAD")).toBeInTheDocument();
     expect(screen.getByText(/1 EUR = \$1\.069 \(Dec 28\)/)).toBeInTheDocument();
 
     await submit(user);
@@ -1421,6 +1421,24 @@ describe("GroupPage - other currencies", () => {
         { userId: 2, amountOwed: 3207 },
       ],
     });
+  });
+
+  test("starts in Canadian dollars, and US dollars are converted like any other", async () => {
+    const user = userEvent.setup();
+    mockWithRates(baseGroup(), [{ currency: "USD", rateMicros: 1435600, date: "2026-12-28" }]);
+    api.post.mockResolvedValue({ data: {} });
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+    await openManualFields(user);
+    expect(screen.getByLabelText("Currency")).toHaveValue("CAD");
+
+    await user.selectOptions(screen.getByLabelText("Currency"), "USD");
+    await user.type(screen.getByPlaceholderText("Description"), "Outlet mall");
+    await user.type(screen.getByPlaceholderText("Amount"), "60");
+    expect(await screen.findByText("$86.14 CAD")).toBeInTheDocument();
+    await submit(user);
+
+    expect(posted()).toMatchObject({ amount: 8614, original: { amount: 6000, currency: "USD", rateMicros: 1435600 } });
   });
 
   test("can't be saved until the rate has arrived", async () => {
@@ -1437,21 +1455,21 @@ describe("GroupPage - other currencies", () => {
     expect(screen.getByText(/Getting today's rate/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add expense" })).toBeDisabled();
 
-    await act(async () => arrive({ data: { base: "USD", rates: RATES } }));
+    await act(async () => arrive({ data: { base: "CAD", rates: RATES } }));
     expect(screen.getByRole("button", { name: "Add expense" })).toBeEnabled();
   });
 
   test("the bank's own figure can replace the rate, until the amount changes", async () => {
     const user = await startEuroExpense();
     await user.click(await screen.findByRole("button", { name: "Change" }));
-    const field = screen.getByLabelText(/In dollars/);
+    const field = screen.getByLabelText(/In Canadian dollars/);
     await user.clear(field);
     await user.type(field, "66.12");
     await submit(user);
     expect(posted()).toMatchObject({ amount: 6612, original: { amount: 6000, rateMicros: 1102000 } });
 
     await user.type(screen.getByPlaceholderText("Amount"), "10");
-    expect(await screen.findByText("$10.69")).toBeInTheDocument();
+    expect(await screen.findByText("$10.69 CAD")).toBeInTheDocument();
   });
 
   test("exact amounts are typed in euros and still add up in dollars", async () => {
@@ -1475,7 +1493,7 @@ describe("GroupPage - other currencies", () => {
     await submit(user);
     expect(api.post).not.toHaveBeenCalled();
 
-    await user.type(screen.getByLabelText(/In dollars/), "65");
+    await user.type(screen.getByLabelText(/In Canadian dollars/), "65");
     await submit(user);
     expect(posted()).toMatchObject({ amount: 6500, original: { amount: 6000, currency: "EUR" } });
   });
@@ -1488,7 +1506,7 @@ describe("GroupPage - other currencies", () => {
     await user.type(await screen.findByPlaceholderText(/Dinner \$60/), "Tapas €60");
     await user.click(screen.getByRole("button", { name: "Fill in form" }));
 
-    expect(await screen.findByText("$64.14")).toBeInTheDocument();
+    expect(await screen.findByText("$64.14 CAD")).toBeInTheDocument();
     expect(screen.getByLabelText("Currency")).toHaveValue("EUR");
   });
 
@@ -1571,9 +1589,9 @@ describe("GroupPage - other currencies", () => {
       expect(api.patch.mock.calls[0][1]).toMatchObject({ amount: 8400, original: { amount: 8000, rateMicros: 1050000 } });
     });
 
-    test("switching it to dollars drops the original", async () => {
+    test("switching it to Canadian dollars drops the original", async () => {
       const user = await edit(saved(6300, 1050000));
-      await user.selectOptions(screen.getByLabelText("Currency"), "USD");
+      await user.selectOptions(screen.getByLabelText("Currency"), "CAD");
       await user.selectOptions(screen.getByDisplayValue("By exact amount"), "equal");
       await user.click(screen.getByRole("button", { name: "Save" }));
 

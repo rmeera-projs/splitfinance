@@ -15,9 +15,26 @@ const AMOUNT_RE = new RegExp(
   "i"
 );
 
+// In "$45 USD" the word after the number is the one that says which dollar.
+function currencyOfMatch(match) {
+  return currencyFromWord(match[1] === "$" && match[3] ? match[3] : match[1] || match[3]);
+}
+
 function currencyInText(text) {
   const match = text.match(AMOUNT_RE);
-  return match ? currencyFromWord(match[1] || match[3]) : null;
+  return match ? currencyOfMatch(match) : null;
+}
+
+// Models tend to call any "$" USD. Only believed when the sentence says so:
+// otherwise a plain "$60" would be converted and come out as about $86.
+const SAYS_US = /\b(?:usd|us ?\$|us dollars?|u\.s\.|american)/i;
+
+function resolveCurrency(fromModel, text) {
+  const code = normalizeCurrency(fromModel);
+  if (code === "USD" && !SAYS_US.test(text)) {
+    return currencyInText(text);
+  }
+  return code || currencyInText(text);
 }
 
 function buildPrompt(text, members, currentUserId) {
@@ -36,7 +53,7 @@ function buildPrompt(text, members, currentUserId) {
     '- "description" is a short label for what the expense was for, with the amount/payer/split details removed\n' +
     '- "amount" is the total cost as a plain number, no currency symbol - never convert it\n' +
     '- "currency" is the 3-letter code of the currency the sentence names or shows a symbol for, like "EUR" ' +
-    'for €; a plain $ is "USD". null if it gives no currency\n' +
+    'for €; a plain $ is "CAD", and "USD" only if it says US. null if it gives no currency\n' +
     '- "payerId" is one of the member ids above, matched by name - null if the sentence doesn\'t say who paid\n' +
     '- "splitWithIds" is the list of member ids to split the cost between, matched by name - null if the ' +
     "sentence doesn't specify (meaning split with everyone, which the caller decides, not you)\n\n" +
@@ -81,7 +98,7 @@ function sanitizeResult(parsed, members, text) {
   return {
     description: typeof parsed.description === "string" && parsed.description.trim() ? parsed.description.trim() : null,
     amount,
-    currency: normalizeCurrency(parsed.currency) || currencyInText(text),
+    currency: resolveCurrency(parsed.currency, text),
     payerId,
     splitWithIds: sanitizeIds(parsed.splitWithIds, validIds),
   };
@@ -105,7 +122,7 @@ function heuristicParse(text) {
 
   const description = text.replace(match[0], "").replace(/\bpaid by\b|\bsplit with\b/gi, "").trim() || null;
 
-  return { description, amount, currency: currencyFromWord(match[1] || match[3]), payerId: null, splitWithIds: null };
+  return { description, amount, currency: currencyOfMatch(match), payerId: null, splitWithIds: null };
 }
 
 /**

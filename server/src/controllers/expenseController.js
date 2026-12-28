@@ -30,7 +30,7 @@ const splits = () =>
     .array(splitSchema, { error: "Splits must be a list" })
     .min(1, "An expense must be split between at least one person");
 
-// What was paid, when it wasn't dollars. `amount` and the splits are still
+// What was paid, when it wasn't Canadian dollars. `amount` and the splits are still
 // dollars and are still what every balance uses; this is kept alongside so
 // people can see the figure on the receipt, and so an edit can reuse the rate.
 const original = () =>

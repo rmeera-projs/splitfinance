@@ -21,7 +21,7 @@ describe("parseExpenseText", () => {
 
     const result = await parseExpenseText("Dinner $60, Bob paid, split with everyone", MEMBERS, ALICE_ID, { client });
 
-    expect(result).toEqual({ description: "Dinner", amount: 6000, currency: "USD", payerId: 2, splitWithIds: [1, 2, 3] });
+    expect(result).toEqual({ description: "Dinner", amount: 6000, currency: "CAD", payerId: 2, splitWithIds: [1, 2, 3] });
   });
 
   test("includes the member list and marks the current user in the prompt", async () => {
@@ -43,7 +43,7 @@ describe("parseExpenseText", () => {
 
     const result = await parseExpenseText("Groceries, $32.50", MEMBERS, ALICE_ID, { client });
 
-    expect(result).toEqual({ description: "Groceries", amount: 3250, currency: "USD", payerId: null, splitWithIds: null });
+    expect(result).toEqual({ description: "Groceries", amount: 3250, currency: "CAD", payerId: null, splitWithIds: null });
   });
 
   test("drops a hallucinated payerId that isn't an actual group member", async () => {
@@ -140,6 +140,17 @@ describe("parseExpenseText - currency", () => {
     expect((await parse("Dinner 60", '{"amount": 60, "currency": null}')).currency).toBeNull();
   });
 
+  // Models call any "$" USD, which would convert a Canadian amount.
+  test.each([
+    ["Dinner $60 split between us", "CAD"],
+    ["Dinner 60 split between us", null],
+    ["Dinner $60 USD", "USD"],
+    ["Dinner 60 american", "USD"],
+    ["Dinner US $60", "USD"],
+  ])("when the model says USD, %s is %s", async (text, currency) => {
+    expect((await parse(text, '{"amount": 60, "currency": "USD"}')).currency).toBe(currency);
+  });
+
   // The client has to be able to refuse it: dropping the code would turn 5000
   // yen into $5000.
   test("passes on a currency the app can't convert", async () => {
@@ -153,7 +164,12 @@ describe("parseExpenseText - currency", () => {
     ["Museum CHF 30", 3000, "CHF"],
     ["Museum 30 chf", 3000, "CHF"],
     ["Poutine CA$12.50", 1250, "CAD"],
-    ["Lunch $45", 4500, "USD"],
+    ["Lunch $45", 4500, "CAD"],
+    ["Lunch 45 dollars", 4500, "CAD"],
+    ["Lunch US$45", 4500, "USD"],
+    ["Lunch $45 USD", 4500, "USD"],
+    ["Lunch $45 cad", 4500, "CAD"],
+    ["Lunch 45 US dollars", 4500, "USD"],
     ["Ramen ¥5000", 500000, "JPY"],
     ["Movie tickets 30", 3000, null],
     ["20 audiobooks", 2000, null],

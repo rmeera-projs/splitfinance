@@ -55,7 +55,7 @@ describe("expenses in another currency, against a real database", () => {
     const alice = await signUp();
     const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({
       ok: true,
-      json: async () => [{ date: "2026-12-28", base: "USD", quote: "EUR", rate: 0.93543 }],
+      json: async () => [{ date: "2026-12-28", base: "CAD", quote: "EUR", rate: 0.93543 }],
     });
     jest.spyOn(console, "error").mockImplementation(() => {});
     resetBackoff();
@@ -63,7 +63,7 @@ describe("expenses in another currency, against a real database", () => {
     try {
       const eur = { currency: "EUR", rateMicros: 1069027, date: "2026-12-28" };
       const first = await request(app).get("/api/rates").set(alice.auth);
-      expect(first.body).toEqual({ base: "USD", rates: [eur] });
+      expect(first.body).toEqual({ base: "CAD", rates: [eur] });
 
       await prisma.exchangeRate.updateMany({ data: { fetchedAt: new Date(0) } });
       fetchMock.mockRejectedValue(new Error("down"));

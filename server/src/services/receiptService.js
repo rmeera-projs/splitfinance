@@ -30,7 +30,7 @@ const PROMPT =
   '- "total" is the final amount charged including tax and tip, as a plain number with no currency ' +
   "symbol - NOT the subtotal. null if you cannot read it.\n" +
   '- "currency" is the 3-letter code of the currency the receipt is in, like "EUR", from its symbols, ' +
-  "wording or address. null if you cannot tell. Never convert any amount.\n" +
+  "wording, taxes or address. A plain $ with nothing pointing to another country is \"CAD\". null if you cannot tell. Never convert any amount.\n" +
   '- "items" lists each purchased line as printed, with its price as a plain number (the line total ' +
   "if there is a quantity). Do NOT include subtotal, tax, tip, service charge, discount or total lines. " +
   "Use an empty list if you cannot read individual lines.\n" +

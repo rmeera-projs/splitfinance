@@ -6,6 +6,7 @@ const EUR = 1069000;
 describe("formatting", () => {
   test("puts the right symbol on an amount", () => {
     expect(formatMoney(6414)).toBe("$64.14");
+    expect(formatMoney(6000, "USD")).toBe("US$60.00");
     expect(formatMoney(6000, "EUR")).toBe("€60.00");
     expect(formatMoney(6000, "CHF")).toBe("CHF 60.00");
   });
@@ -39,8 +40,8 @@ describe("allocate", () => {
 describe("resolveTotal", () => {
   const eur = { amount: "60", currency: "EUR", dollars: null, rateMicros: EUR };
 
-  test("dollars pass straight through with nothing extra recorded", () => {
-    expect(resolveTotal({ ...eur, currency: "USD" })).toEqual({ total: 6000, original: null });
+  test("Canadian dollars pass straight through with nothing extra recorded", () => {
+    expect(resolveTotal({ ...eur, currency: "CAD" })).toEqual({ total: 6000, original: null });
   });
 
   test("converts at the rate and records it", () => {
@@ -56,8 +57,8 @@ describe("resolveTotal", () => {
 
   test.each([
     ["a bad amount", { ...eur, amount: "1.234" }, /valid amount/],
-    ["a bad dollar figure", { ...eur, dollars: "" }, /in dollars/],
-    ["no rate and no dollar figure", { ...eur, rateMicros: undefined }, /in dollars/],
+    ["a bad dollar figure", { ...eur, dollars: "" }, /in Canadian dollars/],
+    ["no rate and no dollar figure", { ...eur, rateMicros: undefined }, /in Canadian dollars/],
     ["less than a cent", { ...eur, amount: "0.01", currency: "INR", rateMicros: 10753 }, /less than one cent/],
   ])("explains %s", (_, input, message) => {
     expect(resolveTotal(input).error).toMatch(message);

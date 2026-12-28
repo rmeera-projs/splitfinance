@@ -1,7 +1,8 @@
 const prisma = require("../config/prisma");
 const { BASE_CURRENCY, FOREIGN_CURRENCIES } = require("../utils/currencies");
 
-// Today's exchange rates, for turning what someone paid abroad into dollars.
+// Today's exchange rates, for turning what someone paid abroad into
+// Canadian dollars.
 //
 // From Frankfurter (https://frankfurter.dev): free, no key, and all it is ever
 // sent is this fixed list of currency codes - nothing about who is asking or
@@ -16,7 +17,7 @@ const TIMEOUT_MS = 5000;
 let inFlight = null;
 let lastFailureAt = 0;
 
-// The service answers "units per dollar"; the app wants dollars per unit, as
+// The service answers "units per Canadian dollar"; the app wants dollars per unit, as
 // an integer number of millionths. Anything malformed is dropped.
 function parseRates(rows) {
   if (!Array.isArray(rows)) return [];

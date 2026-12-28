@@ -106,8 +106,8 @@ matching section below.
 - **Expenses** — log, edit, or delete expenses (editor-only), with 3 ways to split
   a bill: equally, by percentage, or by exact amount, and a "Split between"
   checkbox list to include/exclude specific members regardless of split type
-- **Other Currencies** — enter an expense in euros, pounds, pesos and more; it's
-  converted to dollars once, at that day's rate or whatever your bank charged,
+- **Other Currencies** — enter an expense in US dollars, euros, pounds and more; it's
+  converted to Canadian dollars once, at that day's rate or whatever your bank charged,
   and keeps the original amount alongside
 - **Auto-Categorization** — expenses are automatically tagged with one of 9 fixed
   categories using Cohere's Chat API
@@ -320,7 +320,7 @@ use it.
 
 ## 🧪 Testing
 
-926 tests across three layers - a fast mocked layer for logic, a real-database
+941 tests across three layers - a fast mocked layer for logic, a real-database
 layer for everything mocks structurally can't prove, and a browser layer for
 the flows a user actually performs. What each layer catches (with examples) and
 full setup instructions for integration/e2e are in
@@ -328,14 +328,14 @@ full setup instructions for integration/e2e are in
 
 | Layer | Count | What's real | Line coverage |
 |---|---|---|---|
-| Unit | 778 (415 backend, 363 frontend) | the Express app, React components | 91.6% backend, 93.1% frontend |
-| Integration | 121 | Postgres, Prisma, migrations, the whole request path | 72.3% |
+| Unit | 792 (428 backend, 364 frontend) | the Express app, React components | 91.6% backend, 93.1% frontend |
+| Integration | 122 | Postgres, Prisma, migrations, the whole request path | 72.3% |
 | End-to-end | 27 | everything — real browser, real API, real database | — |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
-cd server && npm test        # 415 (Jest + Supertest, Prisma mocked)
-cd client && npm test        # 363 (Vitest + React Testing Library)
+cd server && npm test        # 428 (Jest + Supertest, Prisma mocked)
+cd client && npm test        # 364 (Vitest + React Testing Library)
 npm run test:coverage        # either project, with a coverage report
 ```
 
@@ -392,7 +392,7 @@ Nothing queued right now - see Later below.
 - [ ] Recurring expenses (rent, subscriptions)
 - [ ] Email notifications on new expenses
 - [ ] Groups that run in another currency - an expense can be entered in
-  another one, but every balance is in dollars. A flat share in euros would
+  another one, but every balance is in Canadian dollars. A flat share in euros would
   need totals kept per currency, since they can't be added together
 - [ ] Yen and other currencies without two decimal places
 

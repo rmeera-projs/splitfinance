@@ -13,7 +13,7 @@ const savedRate = (ageMs) => ({
   rateDate: "2026-12-01",
   fetchedAt: new Date(Date.now() - ageMs),
 });
-const ROWS = [{ date: "2026-12-28", base: "USD", quote: "EUR", rate: 0.93543 }];
+const ROWS = [{ date: "2026-12-28", base: "CAD", quote: "EUR", rate: 0.93543 }];
 const respond = (body, ok = true) => ({ ok, status: ok ? 200 : 503, json: async () => body });
 
 let fetchMock;
@@ -62,7 +62,7 @@ describe("getRates", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR,GBP,CAD,AUD,CHF,MXN,INR"
+      "https://api.frankfurter.dev/v2/rates?base=CAD&quotes=USD,EUR,GBP,AUD,CHF,MXN,INR"
     );
     expect(prisma.exchangeRate.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
