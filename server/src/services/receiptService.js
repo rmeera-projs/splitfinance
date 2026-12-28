@@ -1,5 +1,6 @@
 const { CohereClientV2 } = require("cohere-ai");
 const { numberToCents } = require("../utils/money");
+const { normalizeCurrency } = require("../utils/currencies");
 const { ApiError } = require("../middleware/errorHandler");
 
 // Reads a photographed receipt and returns the merchant, the total and the
@@ -23,11 +24,13 @@ const MODEL = "command-a-vision-07-2025";
 const PROMPT =
   "You read a photographed receipt for a bill-splitting app. Reply with ONLY a single JSON object, " +
   "no markdown and no explanation.\n\n" +
-  'JSON shape: {"merchant": string|null, "total": number|null, "items": [{"description": string, "amount": number}]}\n\n' +
+  'JSON shape: {"merchant": string|null, "total": number|null, "currency": string|null, "items": [{"description": string, "amount": number}]}\n\n' +
   "Rules:\n" +
   '- "merchant" is the store or restaurant name as printed, null if unreadable\n' +
   '- "total" is the final amount charged including tax and tip, as a plain number with no currency ' +
   "symbol - NOT the subtotal. null if you cannot read it.\n" +
+  '- "currency" is the 3-letter code of the currency the receipt is in, like "EUR", from its symbols, ' +
+  "wording or address. null if you cannot tell. Never convert any amount.\n" +
   '- "items" lists each purchased line as printed, with its price as a plain number (the line total ' +
   "if there is a quantity). Do NOT include subtotal, tax, tip, service charge, discount or total lines. " +
   "Use an empty list if you cannot read individual lines.\n" +
@@ -71,7 +74,7 @@ function sanitizeResult(parsed) {
   if (total === null || total <= 0) return null;
 
   const merchant = typeof parsed.merchant === "string" && parsed.merchant.trim() ? parsed.merchant.trim().slice(0, 100) : null;
-  return { merchant, total, items: sanitizeItems(parsed.items, total) };
+  return { merchant, total, currency: normalizeCurrency(parsed.currency), items: sanitizeItems(parsed.items, total) };
 }
 
 // Bounds how many line items one response can hand the client to render.
@@ -101,7 +104,7 @@ function sanitizeItems(rawItems, totalCents) {
  * @param {Buffer} imageBuffer
  * @param {string} mimeType - already verified from the bytes, not the client
  * @param {{ client?: import("cohere-ai").CohereClientV2 }} [options]
- * @returns {Promise<{merchant: string|null, total: number, items: {description: string, amount: number}[]} | null>}
+ * @returns {Promise<{merchant: string|null, total: number, currency: string|null, items: {description: string, amount: number}[]} | null>}
  *   every amount is integer cents. null means nothing usable could be read.
  */
 async function extractReceipt(imageBuffer, mimeType, options = {}) {

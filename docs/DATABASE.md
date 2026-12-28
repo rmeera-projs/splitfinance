@@ -4,13 +4,13 @@ Schema, the cents-as-integers rule, and how migrations roll back. See the main [
 
 ## Data Model
 
-11 tables:
+12 tables:
 
 ```
 users                  (id, name, username, email, password_hash, token_version, is_admin, is_demo, created_at)
 groups                 (id, name, created_by, is_finalized, is_demo, created_at)
 group_members          (group_id, user_id, joined_at)
-expenses               (id, group_id, paid_by, amount¹, description, category, date, created_at)
+expenses               (id, group_id, paid_by, amount¹, original_amount², original_currency, exchange_rate_micros, description, category, date, created_at)
 expense_splits         (id, expense_id, user_id, amount_owed¹)
 settlements            (id, group_id, from_user, to_user, amount¹, date, created_at)
 password_reset_tokens  (id, user_id, token_hash, expires_at, used_at, created_at)
@@ -18,9 +18,14 @@ email_verification_tokens (id, user_id, token_hash, expires_at, used_at, created
 group_invites          (id, group_id, created_by, token_hash, expires_at, max_uses, use_count, revoked_at, created_at)
 friendships            (id, user_a_id, user_b_id, requested_by, accepted_at, created_at)
 friend_links           (id, user_id, token_hash, expires_at, revoked_at, created_at)
+exchange_rates         (currency, rate_micros, rate_date, fetched_at)
 ```
 
 ¹ `INTEGER`, holding **cents** rather than dollars — see Money below.
+² Cents of `original_currency`. This and the two columns after it are all
+`NULL` for a dollar expense, or all set (a `CHECK` constraint). Rates are
+integers too: millionths of a dollar per unit. See
+[Other Currencies](ARCHITECTURE.md#-other-currencies) in ARCHITECTURE.md.
 
 `users.email_verified_at` is `NULL` until the address is confirmed. It gates
 the Cohere-backed features only — see [SECURITY.md](SECURITY.md).

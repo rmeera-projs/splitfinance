@@ -29,7 +29,7 @@ function unquote(field) {
 describe("buildExpensesCsv", () => {
   test("has a column per member, alongside the standard fields", () => {
     const csv = buildExpensesCsv(group());
-    expect(lines(csv)[0]).toBe('"Date","Description","Category","Total Amount","Paid By","Alice","Bob"');
+    expect(lines(csv)[0]).toBe('"Date","Description","Category","Total Amount","Paid By","Alice","Bob","Original Amount","Original Currency"');
   });
 
   test("puts each member's own split in their own column, blank if they weren't in it", () => {
@@ -49,8 +49,30 @@ describe("buildExpensesCsv", () => {
     );
 
     const row = lines(csv)[1].split(",").map(unquote);
-    // Date, Description, Category, Total, Paid By, Alice, Bob
-    expect(row).toEqual(["2026-09-01", "Lift passes", "Entertainment", "120.00", "Alice", "60.00", ""]);
+    // Date, Description, Category, Total, Paid By, Alice, Bob, Original x2
+    expect(row).toEqual(["2026-09-01", "Lift passes", "Entertainment", "120.00", "Alice", "60.00", "", "", ""]);
+  });
+
+  test("says what was paid when it wasn't dollars", () => {
+    const csv = buildExpensesCsv(
+      group({
+        expenses: [
+          {
+            date: "2026-09-01T12:00:00.000Z",
+            description: "Tapas",
+            category: "Other",
+            amount: 6414,
+            originalAmount: 6000,
+            originalCurrency: "EUR",
+            payer: ALICE,
+            splits: [],
+          },
+        ],
+      })
+    );
+    const row = lines(csv)[1].split(",").map(unquote);
+    expect(row[3]).toBe("64.14");
+    expect(row.slice(-2)).toEqual(["60.00", "EUR"]);
   });
 
   test("one row per expense, in the order given", () => {

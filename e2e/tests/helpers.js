@@ -67,7 +67,7 @@ async function logIn(page, user) {
 // toggle when it is still offering to open them. It waits for the form to
 // exist first: deciding "is it open?" against a page still loading would
 // click a toggle that then reads "Hide these fields".
-async function addExpense(page, description, amount) {
+async function addExpense(page, description, amount, currency) {
   await page.getByLabel("Scan a receipt").waitFor({ state: "attached" });
 
   const descriptionField = page.getByPlaceholder("Description").first();
@@ -77,7 +77,23 @@ async function addExpense(page, description, amount) {
 
   await descriptionField.fill(description);
   await page.getByPlaceholder("Amount").first().fill(amount);
+  if (currency) await page.getByLabel("Currency").first().selectOption(currency);
   await page.getByRole("button", { name: "Add expense" }).click();
+}
+
+// Answers the app's request for exchange rates with a fixed one, so nothing
+// here depends on (or bothers) the real rates service. The API is on another
+// origin, so the answer needs the CORS headers the real one would have.
+async function fixedRate(page, currency, rateMicros) {
+  await page.route("**/api/rates", (route) =>
+    route.fulfill({
+      headers: {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+      },
+      json: { base: "USD", rates: [{ currency, rateMicros, date: "2026-12-28" }] },
+    })
+  );
 }
 
 // Members and invites are on a group's second tab.
@@ -85,4 +101,4 @@ async function openMembers(page) {
   await page.getByRole("tab", { name: /Members/ }).click();
 }
 
-module.exports = { uniqueUser, signUp, createGroup, addExpense, openMembers, accountMenu, logOut, logIn };
+module.exports = { uniqueUser, signUp, createGroup, addExpense, fixedRate, openMembers, accountMenu, logOut, logIn };

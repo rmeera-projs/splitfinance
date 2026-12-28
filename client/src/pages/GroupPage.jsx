@@ -8,11 +8,22 @@ import ReceiptItemSplitter from "../components/ReceiptItemSplitter";
 import GroupMembersPanel from "../components/GroupMembersPanel";
 import ExpenseFilters from "../components/ExpenseFilters";
 import Tabs from "../components/Tabs";
+import { CurrencySelect, DollarAmount } from "../components/CurrencyFields";
+import { useExchangeRates } from "../hooks/useExchangeRates";
 import Avatar from "../components/Avatar";
 import ExpenseRow from "../components/ExpenseRow";
 import { getSocket } from "../realtime/socket";
 import { parseAmountToCents, formatCents, centsToInputValue, splitEvenly } from "../utils/money";
 import { EMPTY_FILTERS, filterExpenses, hasActiveFilters } from "../utils/expenseFilters";
+import {
+  BASE_CURRENCY,
+  allocate,
+  convertToDollars,
+  currencySymbol,
+  formatMoney,
+  isSupportedCurrency,
+  resolveTotal,
+} from "../utils/currencies";
 import { groupByMonth } from "../utils/expenseMonths";
 import { exportGroupCsvs } from "../utils/csvExport";
 
@@ -37,6 +48,11 @@ export default function GroupPage() {
   const [group, setGroup] = useState(null);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
+  // What `amount` is in. The dollar figure comes from today's rate unless
+  // the person types their own (`dollars`), which changing the amount or the
+  // currency throws away: it was about the old one.
+  const [currency, setCurrency] = useState(BASE_CURRENCY);
+  const [dollars, setDollars] = useState(null);
   const [paidBy, setPaidBy] = useState(user.id);
   const [splitType, setSplitType] = useState("equal"); // "equal" | "exact" | "percentage"
   const [splitValues, setSplitValues] = useState({}); // userId -> string (exact $ or %)
@@ -70,6 +86,11 @@ export default function GroupPage() {
   const [editingId, setEditingId] = useState(null);
   const [editDescription, setEditDescription] = useState("");
   const [editAmount, setEditAmount] = useState("");
+  const [editCurrency, setEditCurrency] = useState(BASE_CURRENCY);
+  const [editDollars, setEditDollars] = useState(null);
+  // The currency and rate the expense was saved with, reused while its
+  // currency stays the same so that fixing a typo can't reprice it.
+  const [editSavedRate, setEditSavedRate] = useState(null);
   const [editPaidBy, setEditPaidBy] = useState(null);
   const [editSplitType, setEditSplitType] = useState("exact");
   const [editSplitValues, setEditSplitValues] = useState({});
@@ -100,6 +121,16 @@ export default function GroupPage() {
   // fields are separate local state, not derived from `group`, so a
   // refetch while one is open doesn't disturb it.
   const [activityNotice, setActivityNotice] = useState(null);
+
+  const editUsesSavedRate = editSavedRate?.currency === editCurrency;
+  const exchange = useExchangeRates(
+    currency !== BASE_CURRENCY || (editingId !== null && editCurrency !== BASE_CURRENCY && !editUsesSavedRate)
+  );
+  const rate = exchange.rateFor(currency);
+  const editRate = editUsesSavedRate ? editSavedRate : exchange.rateFor(editCurrency);
+  // Saving waits for these: until the rate arrives there's no dollar figure.
+  const rateLoading = currency !== BASE_CURRENCY && exchange.loading;
+  const editRateLoading = editCurrency !== BASE_CURRENCY && !editUsesSavedRate && exchange.loading;
 
   // useCallback so the effects below can depend on it honestly - as a plain
   // function declaration it'd be a new reference every render, so listing it
@@ -143,6 +174,41 @@ export default function GroupPage() {
     };
   }, [id, user.id, fetchGroup]);
 
+  function changeAmount(value) {
+    setAmount(value);
+    setDollars(null);
+  }
+
+  function changeCurrency(code) {
+    setCurrency(code);
+    setDollars(null);
+  }
+
+  function changeEditAmount(value) {
+    setEditAmount(value);
+    setEditDollars(null);
+  }
+
+  function changeEditCurrency(code) {
+    setEditCurrency(code);
+    setEditDollars(null);
+  }
+
+  // Puts an amount read from a sentence or a receipt into the form. With no
+  // currency mentioned, whatever is already picked stays picked. Returns a
+  // message instead when it's in a currency the app can't convert: filling
+  // the number in anyway would turn 5000 yen into $5000.
+  function fillAmount(cents, code) {
+    if (code && !isSupportedCurrency(code)) {
+      changeAmount("");
+      changeCurrency(BASE_CURRENCY);
+      return `That looks like it's in ${code}, which isn't supported yet. Enter what it came to in dollars instead.`;
+    }
+    changeAmount(centsToInputValue(cents));
+    if (code) changeCurrency(code);
+    return null;
+  }
+
   function setSplitValue(userId, value) {
     setSplitValues((prev) => ({ ...prev, [userId]: value }));
   }
@@ -170,11 +236,13 @@ export default function GroupPage() {
   // given split type/values. Returns null (and reports via onError) if
   // invalid. Shared by both the add-expense and edit-expense forms.
   //
-  // `total` and every amountOwed are integer cents. The API compares the
+  // `total` and every amountOwed are integer cents, of `code` - only an exact
+  // split typed in another currency isn't dollars, and handleAddExpense
+  // converts it afterwards. The API compares the
   // split total against the expense total with exact equality now, so every
   // branch here has to land on the total exactly - no leftover fraction of
   // a cent is tolerated.
-  function buildSplits(members, total, type, values, onError) {
+  function buildSplits(members, total, type, values, onError, code = BASE_CURRENCY) {
     if (type === "equal") {
       // splitEvenly hands out the remainder cent by cent, so this sums to
       // `total` by construction rather than needing a correction afterwards.
@@ -198,7 +266,7 @@ export default function GroupPage() {
         .filter((s) => s.amountOwed > 0);
       const sum = splits.reduce((s, x) => s + x.amountOwed, 0);
       if (sum !== total) {
-        onError(`Exact amounts must add up to $${formatCents(total)} (currently $${formatCents(sum)})`);
+        onError(`Exact amounts must add up to ${formatMoney(total, code)} (currently ${formatMoney(sum, code)})`);
         return null;
       }
       return splits;
@@ -236,7 +304,8 @@ export default function GroupPage() {
       const { data } = await api.post("/expenses/parse", { groupId: Number(id), text: nlText });
 
       if (data.description) setDescription(data.description);
-      setAmount(centsToInputValue(data.amount));
+      const problem = fillAmount(data.amount, data.currency);
+      if (problem) setNlError(problem);
       if (data.payerId) setPaidBy(data.payerId);
       // A mentioned subset just becomes the split-member selection now -
       // "equal" (or whatever split type is already chosen) applies to
@@ -269,10 +338,11 @@ export default function GroupPage() {
       const { data } = await api.post("/expenses/receipt", formData);
 
       if (data.merchant) setDescription(data.merchant);
-      setAmount(centsToInputValue(data.total));
+      const problem = fillAmount(data.total, data.currency);
+      if (problem) setReceiptError(problem);
       // Line items are best-effort - a receipt that only yielded a total
       // just pre-fills the form as before, with no splitter to open.
-      setScannedReceipt(data.items?.length > 0 ? data : null);
+      setScannedReceipt(!problem && data.items?.length > 0 ? data : null);
       setManualOpen(true);
     } catch (err) {
       setScannedReceipt(null);
@@ -288,7 +358,7 @@ export default function GroupPage() {
   // split ignores zero amounts anyway.
   function handleApplyReceiptSplit({ shares, total, merchant }) {
     if (merchant) setDescription(merchant);
-    setAmount(centsToInputValue(total));
+    changeAmount(centsToInputValue(total));
     setSplitType("exact");
 
     const owing = Object.entries(shares).filter(([, cents]) => cents > 0);
@@ -303,9 +373,9 @@ export default function GroupPage() {
     setExpenseError("");
     if (!description.trim() || !amount) return;
 
-    const total = parseAmountToCents(amount);
-    if (total === null || total <= 0) {
-      setExpenseError("Enter a valid amount, like 12.34");
+    const { error, total, original } = resolveTotal({ amount, currency, dollars, rateMicros: rate?.rateMicros });
+    if (error) {
+      setExpenseError(error);
       return;
     }
     const members = group.members.map((m) => m.user).filter((m) => splitMembers === null || splitMembers.includes(m.id));
@@ -313,20 +383,36 @@ export default function GroupPage() {
       setExpenseError("Select at least one person to split with");
       return;
     }
-    const splits = buildSplits(members, total, splitType, splitValues, setExpenseError);
+    // Exact amounts are typed in the currency on the receipt, so they're
+    // checked against that and then shared out of the dollar total.
+    const inOriginal = original && splitType === "exact";
+    let splits = buildSplits(
+      members,
+      inOriginal ? original.amount : total,
+      splitType,
+      splitValues,
+      setExpenseError,
+      inOriginal ? currency : BASE_CURRENCY
+    );
     if (!splits) return;
+    if (inOriginal) {
+      const shares = allocate(total, splits.map((s) => s.amountOwed));
+      splits = splits.map((s, i) => ({ ...s, amountOwed: shares[i] })).filter((s) => s.amountOwed > 0);
+    }
 
     try {
       await api.post("/expenses", {
         groupId: Number(id),
         paidBy: Number(paidBy),
         amount: total,
+        ...(original && { original }),
         description,
         splits,
       });
 
       setDescription("");
-      setAmount("");
+      // The currency stays: on a trip, the next expense is usually in it too.
+      changeAmount("");
       setSplitValues({});
       setSplitMembers(null);
       setScannedReceipt(null);
@@ -341,7 +427,14 @@ export default function GroupPage() {
     setEditDescription(exp.description);
     // Stored cents become editable dollars in the form fields, and get
     // parsed back on save.
-    setEditAmount(centsToInputValue(exp.amount));
+    const foreign = Boolean(exp.originalCurrency);
+    setEditAmount(centsToInputValue(foreign ? exp.originalAmount : exp.amount));
+    setEditCurrency(foreign ? exp.originalCurrency : BASE_CURRENCY);
+    setEditSavedRate(foreign ? { currency: exp.originalCurrency, rateMicros: exp.exchangeRateMicros } : null);
+    // A dollar figure typed by hand can be a cent off what its rounded rate
+    // gives back; keep the figure, so saving without changes changes nothing.
+    const matchesRate = foreign && convertToDollars(exp.originalAmount, exp.exchangeRateMicros) === exp.amount;
+    setEditDollars(foreign && !matchesRate ? centsToInputValue(exp.amount) : null);
     setEditPaidBy(exp.payer.id);
     // Default to "exact" and prefill with the expense's actual current
     // splits, so editing preserves the existing distribution unless the
@@ -365,9 +458,14 @@ export default function GroupPage() {
     setEditError("");
     if (!editDescription.trim() || !editAmount) return;
 
-    const total = parseAmountToCents(editAmount);
-    if (total === null || total <= 0) {
-      setEditError("Enter a valid amount, like 12.34");
+    const { error, total, original } = resolveTotal({
+      amount: editAmount,
+      currency: editCurrency,
+      dollars: editDollars,
+      rateMicros: editRate?.rateMicros,
+    });
+    if (error) {
+      setEditError(error);
       return;
     }
     const members = group.members.map((m) => m.user);
@@ -378,6 +476,7 @@ export default function GroupPage() {
       await api.patch(`/expenses/${expenseId}`, {
         paidBy: Number(editPaidBy),
         amount: total,
+        ...(original && { original }),
         description: editDescription,
         splits,
       });
@@ -711,6 +810,7 @@ export default function GroupPage() {
                     receipt={scannedReceipt}
                     members={group.members.map((m) => m.user)}
                     currentUserId={user.id}
+                    currency={currency}
                     onApply={handleApplyReceiptSplit}
                     onCancel={() => setScannedReceipt(null)}
                   />
@@ -735,24 +835,33 @@ export default function GroupPage() {
 
               {manualOpen && (
                 <div id="manual-expense-fields" className="space-y-3 animate-rise">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <input
-                    className="flex-1 min-w-0 border rounded px-3 py-2"
+                    className="w-full sm:w-auto sm:flex-1 min-w-0 border rounded px-3 py-2"
                     placeholder="Description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                   />
                   <input
-                    className="w-28 border rounded px-3 py-2"
+                    className="flex-1 sm:flex-none sm:w-28 min-w-0 border rounded px-3 py-2"
                     type="number"
                     step="0.01"
                     placeholder="Amount"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => changeAmount(e.target.value)}
                   />
+                  <CurrencySelect value={currency} onChange={changeCurrency} className="px-2 py-2" />
                 </div>
+                <DollarAmount
+                  amount={amount}
+                  currency={currency}
+                  rate={rate}
+                  loading={rateLoading}
+                  dollars={dollars}
+                  onDollarsChange={setDollars}
+                />
 
-                <div className="flex gap-2 items-center text-sm">
+                <div className="flex flex-wrap gap-2 items-center text-sm">
                   <label className="text-gray-600 whitespace-nowrap">Paid by</label>
                   <select
                     aria-label="Paid by"
@@ -767,16 +876,18 @@ export default function GroupPage() {
                     ))}
                   </select>
 
-                  <label className="text-gray-600 ml-4">Split</label>
-                  <select
-                    className="border rounded px-2 py-1"
-                    value={splitType}
-                    onChange={(e) => setSplitType(e.target.value)}
-                  >
-                    <option value="equal">Equally</option>
-                    <option value="exact">By exact amount</option>
-                    <option value="percentage">By percentage</option>
-                  </select>
+                  <span className="flex gap-2 items-center sm:ml-4">
+                    <label className="text-gray-600">Split</label>
+                    <select
+                      className="border rounded px-2 py-1"
+                      value={splitType}
+                      onChange={(e) => setSplitType(e.target.value)}
+                    >
+                      <option value="equal">Equally</option>
+                      <option value="exact">By exact amount</option>
+                      <option value="percentage">By percentage</option>
+                    </select>
+                  </span>
                 </div>
 
                 <div className="space-y-1 bg-white border rounded-xl shadow-sm p-3">
@@ -793,11 +904,11 @@ export default function GroupPage() {
                               className="w-24 border rounded px-2 py-1"
                               type="number"
                               step="0.01"
-                              placeholder={splitType === "exact" ? "$" : "%"}
+                              placeholder={splitType === "exact" ? currencySymbol(currency).trim() : "%"}
                               value={splitValues[m.user.id] || ""}
                               onChange={(e) => setSplitValue(m.user.id, e.target.value)}
                             />
-                            <span className="text-gray-400">{splitType === "exact" ? "$" : "%"}</span>
+                            <span className="text-gray-400">{splitType === "exact" ? currencySymbol(currency).trim() : "%"}</span>
                           </>
                         )}
                       </label>
@@ -807,7 +918,10 @@ export default function GroupPage() {
 
                 {expenseError && <p className="text-sm text-red-600">{expenseError}</p>}
 
-                <button className="bg-emerald-600 text-white px-4 py-2 rounded font-medium hover:bg-emerald-700">
+                <button
+                  disabled={rateLoading}
+                  className="bg-emerald-600 text-white px-4 py-2 rounded font-medium hover:bg-emerald-700 disabled:opacity-50"
+                >
                   Add expense
                 </button>
                 </div>
@@ -876,24 +990,33 @@ export default function GroupPage() {
                 editingId === exp.id ? (
                   <li key={exp.id} className="bg-white border rounded-xl shadow-sm p-3 text-sm">
                     <form onSubmit={(e) => handleSaveEdit(e, exp.id)} className="space-y-2">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <input
-                          className="flex-1 min-w-0 border rounded px-2 py-1"
+                          className="w-full sm:w-auto sm:flex-1 min-w-0 border rounded px-2 py-1"
                           placeholder="Description"
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
                         />
                         <input
-                          className="w-24 border rounded px-2 py-1"
+                          className="flex-1 sm:flex-none sm:w-24 min-w-0 border rounded px-2 py-1"
                           type="number"
                           step="0.01"
                           placeholder="Amount"
                           value={editAmount}
-                          onChange={(e) => setEditAmount(e.target.value)}
+                          onChange={(e) => changeEditAmount(e.target.value)}
                         />
+                        <CurrencySelect value={editCurrency} onChange={changeEditCurrency} className="px-1 py-1" />
                       </div>
+                      <DollarAmount
+                        amount={editAmount}
+                        currency={editCurrency}
+                        rate={editRate}
+                        loading={editRateLoading}
+                        dollars={editDollars}
+                        onDollarsChange={setEditDollars}
+                      />
 
-                      <div className="flex gap-2 items-center text-xs">
+                      <div className="flex flex-wrap gap-2 items-center text-xs">
                         <label className="text-gray-600 whitespace-nowrap">Paid by</label>
                         <select
                           className="border rounded px-2 py-1"
@@ -907,20 +1030,28 @@ export default function GroupPage() {
                           ))}
                         </select>
 
-                        <label className="text-gray-600 ml-2">Split</label>
-                        <select
-                          className="border rounded px-2 py-1"
-                          value={editSplitType}
-                          onChange={(e) => setEditSplitType(e.target.value)}
-                        >
-                          <option value="equal">Equally</option>
-                          <option value="exact">By exact amount</option>
-                          <option value="percentage">By percentage</option>
-                        </select>
+                        <span className="flex gap-2 items-center sm:ml-2">
+                          <label className="text-gray-600">Split</label>
+                          <select
+                            className="border rounded px-2 py-1"
+                            value={editSplitType}
+                            onChange={(e) => setEditSplitType(e.target.value)}
+                          >
+                            <option value="equal">Equally</option>
+                            <option value="exact">By exact amount</option>
+                            <option value="percentage">By percentage</option>
+                          </select>
+                        </span>
                       </div>
 
                       {editSplitType !== "equal" && (
                         <div className="space-y-1 bg-gray-50 border rounded p-2">
+                          {/* Saved splits are dollars. Turning them back into
+                              the other currency and out again could move a
+                              cent, so here they stay dollars. */}
+                          {editSplitType === "exact" && editCurrency !== BASE_CURRENCY && (
+                            <p className="text-xs text-gray-500">Each person&apos;s share, in dollars</p>
+                          )}
                           {group.members.map((m) => (
                             <div key={m.user.id} className="flex items-center gap-2 text-xs">
                               <span className="flex-1">{m.user.id === user.id ? "You" : m.user.name}</span>
@@ -943,7 +1074,8 @@ export default function GroupPage() {
                       <div className="flex gap-2">
                         <button
                           type="submit"
-                          className="text-xs bg-emerald-600 text-white px-3 py-1 rounded font-medium hover:bg-emerald-700"
+                          disabled={editRateLoading}
+                          className="text-xs bg-emerald-600 text-white px-3 py-1 rounded font-medium hover:bg-emerald-700 disabled:opacity-50"
                         >
                           Save
                         </button>

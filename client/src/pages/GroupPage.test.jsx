@@ -1371,3 +1371,215 @@ describe("GroupPage - tabs", () => {
     expect(screen.queryByRole("button", { name: "Add people" })).not.toBeInTheDocument();
   });
 });
+
+describe("GroupPage - other currencies", () => {
+  const RATES = [{ currency: "EUR", rateMicros: 1069000, date: "2026-12-28" }];
+
+  function mockWithRates(group, rates = RATES) {
+    mockGroupResponse({ data: group });
+    const base = api.get.getMockImplementation();
+    api.get.mockImplementation((url) => {
+      if (url !== "/rates") return base(url);
+      return rates ? Promise.resolve({ data: { base: "USD", rates } }) : Promise.reject(new Error("down"));
+    });
+  }
+
+  async function startEuroExpense(amount = "60", rates = RATES) {
+    const user = userEvent.setup();
+    mockWithRates(baseGroup(), rates);
+    api.post.mockResolvedValue({ data: {} });
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+    await openManualFields(user);
+    await user.type(screen.getByPlaceholderText("Description"), "Tapas");
+    await user.selectOptions(screen.getByLabelText("Currency"), "EUR");
+    await user.type(screen.getByPlaceholderText("Amount"), amount);
+    return user;
+  }
+  const posted = () => api.post.mock.calls.find(([url]) => url === "/expenses")[1];
+  const submit = (user) => user.click(screen.getByRole("button", { name: "Add expense" }));
+
+  test("doesn't ask for rates until another currency is picked", async () => {
+    mockWithRates(baseGroup());
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+    expect(api.get).not.toHaveBeenCalledWith("/rates");
+  });
+
+  test("shows the dollar figure first, then saves exactly that", async () => {
+    const user = await startEuroExpense();
+    expect(await screen.findByText("$64.14")).toBeInTheDocument();
+    expect(screen.getByText(/1 EUR = \$1\.069 \(Dec 28\)/)).toBeInTheDocument();
+
+    await submit(user);
+
+    expect(posted()).toMatchObject({
+      amount: 6414,
+      original: { amount: 6000, currency: "EUR", rateMicros: 1069000 },
+      splits: [
+        { userId: 1, amountOwed: 3207 },
+        { userId: 2, amountOwed: 3207 },
+      ],
+    });
+  });
+
+  test("can't be saved until the rate has arrived", async () => {
+    const user = userEvent.setup();
+    let arrive;
+    mockWithRates(baseGroup());
+    const base = api.get.getMockImplementation();
+    api.get.mockImplementation((url) => (url === "/rates" ? new Promise((resolve) => (arrive = resolve)) : base(url)));
+    renderGroupPage();
+    await screen.findByText("Ski Trip");
+    await openManualFields(user);
+    await user.selectOptions(screen.getByLabelText("Currency"), "EUR");
+
+    expect(screen.getByText(/Getting today's rate/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add expense" })).toBeDisabled();
+
+    await act(async () => arrive({ data: { base: "USD", rates: RATES } }));
+    expect(screen.getByRole("button", { name: "Add expense" })).toBeEnabled();
+  });
+
+  test("the bank's own figure can replace the rate, until the amount changes", async () => {
+    const user = await startEuroExpense();
+    await user.click(await screen.findByRole("button", { name: "Change" }));
+    const field = screen.getByLabelText(/In dollars/);
+    await user.clear(field);
+    await user.type(field, "66.12");
+    await submit(user);
+    expect(posted()).toMatchObject({ amount: 6612, original: { amount: 6000, rateMicros: 1102000 } });
+
+    await user.type(screen.getByPlaceholderText("Amount"), "10");
+    expect(await screen.findByText("$10.69")).toBeInTheDocument();
+  });
+
+  test("exact amounts are typed in euros and still add up in dollars", async () => {
+    const user = await startEuroExpense("10");
+    await user.selectOptions(screen.getByDisplayValue("Equally"), "exact");
+    const [mine, theirs] = screen.getAllByPlaceholderText("€");
+    await user.type(mine, "3.33");
+    await user.type(theirs, "6");
+    await submit(user);
+    expect(screen.getByText("Exact amounts must add up to €10.00 (currently €9.33)")).toBeInTheDocument();
+
+    await user.clear(theirs);
+    await user.type(theirs, "6.67");
+    await submit(user);
+    expect(posted()).toMatchObject({ amount: 1069, splits: [{ amountOwed: 356 }, { amountOwed: 713 }] });
+  });
+
+  test("without rates, it asks for the dollar amount", async () => {
+    const user = await startEuroExpense("60", null);
+    expect(await screen.findByText(/rates aren't available/)).toBeInTheDocument();
+    await submit(user);
+    expect(api.post).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/In dollars/), "65");
+    await submit(user);
+    expect(posted()).toMatchObject({ amount: 6500, original: { amount: 6000, currency: "EUR" } });
+  });
+
+  test("a sentence in euros fills in euros", async () => {
+    const user = userEvent.setup();
+    mockWithRates(baseGroup());
+    api.post.mockResolvedValue({ data: { description: "Tapas", amount: 6000, currency: "EUR", payerId: null, splitWithIds: null } });
+    renderGroupPage();
+    await user.type(await screen.findByPlaceholderText(/Dinner \$60/), "Tapas €60");
+    await user.click(screen.getByRole("button", { name: "Fill in form" }));
+
+    expect(await screen.findByText("$64.14")).toBeInTheDocument();
+    expect(screen.getByLabelText("Currency")).toHaveValue("EUR");
+  });
+
+  test("a sentence in yen isn't mistaken for dollars", async () => {
+    const user = userEvent.setup();
+    mockWithRates(baseGroup());
+    api.post.mockResolvedValue({ data: { description: "Ramen", amount: 500000, currency: "JPY", payerId: null, splitWithIds: null } });
+    renderGroupPage();
+    await user.type(await screen.findByPlaceholderText(/Dinner \$60/), "Ramen ¥5000");
+    await user.click(screen.getByRole("button", { name: "Fill in form" }));
+
+    expect(await screen.findByText(/in JPY, which isn't supported yet/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Amount")).toHaveValue(null);
+  });
+
+  describe("an expense already saved in euros", () => {
+    // Saved at a different rate from today's, with a cent no rate gives back.
+    const saved = (amount, rateMicros) =>
+      baseGroup({
+        expenses: [
+          {
+            id: 5,
+            payer: ME,
+            amount,
+            originalAmount: 6000,
+            originalCurrency: "EUR",
+            exchangeRateMicros: rateMicros,
+            description: "Tapas",
+            category: "Other",
+            date: "2026-12-20T12:00:00.000Z",
+            splits: [
+              { userId: 1, amountOwed: amount - 3001 },
+              { userId: 2, amountOwed: 3001 },
+            ],
+          },
+        ],
+      });
+
+    async function edit(group) {
+      const user = userEvent.setup();
+      mockWithRates(group);
+      api.patch.mockResolvedValue({ data: {} });
+      renderGroupPage();
+      await screen.findByText("Tapas");
+      await openOptions(user, "Tapas");
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      return user;
+    }
+
+    test("shows both amounts", async () => {
+      mockWithRates(saved(6300, 1050000));
+      renderGroupPage();
+      expect(await screen.findByText("€60.00")).toBeInTheDocument();
+      expect(expenseList().getByText("$63.00")).toBeInTheDocument();
+    });
+
+    test.each([
+      ["the rate it was saved with", 6300, 1050000],
+      ["a figure its rounded rate can't give back", 6301, 1050000],
+    ])("saving without changes keeps %s", async (_, amount, rateMicros) => {
+      const user = await edit(saved(amount, rateMicros));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(api.get).not.toHaveBeenCalledWith("/rates");
+      const body = api.patch.mock.calls[0][1];
+      expect(body).toMatchObject({
+        amount,
+        original: { amount: 6000, currency: "EUR" },
+        splits: [{ amountOwed: amount - 3001 }, { amountOwed: 3001 }],
+      });
+    });
+
+    test("a new amount uses the saved rate, not today's", async () => {
+      const user = await edit(saved(6300, 1050000));
+      await user.clear(screen.getByPlaceholderText("Amount"));
+      await user.type(screen.getByPlaceholderText("Amount"), "80");
+      await user.selectOptions(screen.getByDisplayValue("By exact amount"), "equal");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(api.patch.mock.calls[0][1]).toMatchObject({ amount: 8400, original: { amount: 8000, rateMicros: 1050000 } });
+    });
+
+    test("switching it to dollars drops the original", async () => {
+      const user = await edit(saved(6300, 1050000));
+      await user.selectOptions(screen.getByLabelText("Currency"), "USD");
+      await user.selectOptions(screen.getByDisplayValue("By exact amount"), "equal");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      const body = api.patch.mock.calls[0][1];
+      expect(body.amount).toBe(6000);
+      expect(body).not.toHaveProperty("original");
+    });
+  });
+});

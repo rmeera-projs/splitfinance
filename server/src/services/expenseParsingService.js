@@ -1,15 +1,24 @@
 const { CohereClient } = require("cohere-ai");
 const { parseAmountToCents, numberToCents } = require("../utils/money");
+const { CURRENCY_WORDS, currencyFromWord, normalizeCurrency } = require("../utils/currencies");
 
 function getClient() {
   if (!process.env.COHERE_API_KEY) return null;
   return new CohereClient({ token: process.env.COHERE_API_KEY });
 }
 
-// "$45", "45.50", "45 dollars" - captures the numeric part either way. Used
-// both to build the fallback parse below and to sanity-check whatever
-// number the model comes back with.
-const AMOUNT_RE = /\$?\s*(\d+(?:\.\d{1,2})?)\s*(?:dollars?)?/i;
+// "$45", "45.50", "45 dollars", "€45", "45 euros" - captures the number and
+// whatever currency sits right next to it, on either side. Used by the
+// fallback parse below, and to catch a currency the model left out.
+const AMOUNT_RE = new RegExp(
+  `(?:(${CURRENCY_WORDS})\\s*)?(\\d+(?:\\.\\d{1,2})?)(?:\\s*(${CURRENCY_WORDS})(?![a-z]))?`,
+  "i"
+);
+
+function currencyInText(text) {
+  const match = text.match(AMOUNT_RE);
+  return match ? currencyFromWord(match[1] || match[3]) : null;
+}
 
 function buildPrompt(text, members, currentUserId) {
   const memberList = members
@@ -22,10 +31,12 @@ function buildPrompt(text, members, currentUserId) {
     "Group members:\n" +
     `${memberList}\n\n` +
     "JSON shape:\n" +
-    '{"description": string, "amount": number, "payerId": number|null, "splitWithIds": number[]|null}\n\n' +
+    '{"description": string, "amount": number, "currency": string|null, "payerId": number|null, "splitWithIds": number[]|null}\n\n' +
     "Rules:\n" +
     '- "description" is a short label for what the expense was for, with the amount/payer/split details removed\n' +
-    '- "amount" is the total cost as a plain number, no currency symbol\n' +
+    '- "amount" is the total cost as a plain number, no currency symbol - never convert it\n' +
+    '- "currency" is the 3-letter code of the currency the sentence names or shows a symbol for, like "EUR" ' +
+    'for €; a plain $ is "USD". null if it gives no currency\n' +
     '- "payerId" is one of the member ids above, matched by name - null if the sentence doesn\'t say who paid\n' +
     '- "splitWithIds" is the list of member ids to split the cost between, matched by name - null if the ' +
     "sentence doesn't specify (meaning split with everyone, which the caller decides, not you)\n\n" +
@@ -54,7 +65,7 @@ function sanitizeIds(ids, validIds) {
   return filtered.length > 0 ? filtered : null;
 }
 
-function sanitizeResult(parsed, members) {
+function sanitizeResult(parsed, members, text) {
   if (!parsed || typeof parsed !== "object") return null;
 
   // The model answers in dollars ("60.5"), because that's how the sentence
@@ -70,6 +81,7 @@ function sanitizeResult(parsed, members) {
   return {
     description: typeof parsed.description === "string" && parsed.description.trim() ? parsed.description.trim() : null,
     amount,
+    currency: normalizeCurrency(parsed.currency) || currencyInText(text),
     payerId,
     splitWithIds: sanitizeIds(parsed.splitWithIds, validIds),
   };
@@ -88,12 +100,12 @@ function heuristicParse(text) {
   // matched *string*, so it can convert exactly instead of going via a
   // float. Returns null for anything with more than two decimal places,
   // which is the right answer for a typed dollar amount.
-  const amount = parseAmountToCents(match[1]);
+  const amount = parseAmountToCents(match[2]);
   if (amount === null || amount <= 0) return null;
 
   const description = text.replace(match[0], "").replace(/\bpaid by\b|\bsplit with\b/gi, "").trim() || null;
 
-  return { description, amount, payerId: null, splitWithIds: null };
+  return { description, amount, currency: currencyFromWord(match[1] || match[3]), payerId: null, splitWithIds: null };
 }
 
 /**
@@ -109,8 +121,9 @@ function heuristicParse(text) {
  * @param {number} currentUserId - resolves "I"/"me"/"my" in the sentence
  * @param {{ client?: import("cohere-ai").CohereClient }} [options] - inject
  *   a client (e.g. a mock in tests) instead of building one from env.
- * @returns {Promise<{description: string|null, amount: number, payerId: number|null, splitWithIds: number[]|null} | null>}
- *   null means the sentence couldn't be understood at all - the caller
+ * @returns {Promise<{description: string|null, amount: number, currency: string|null, payerId: number|null, splitWithIds: number[]|null} | null>}
+ *   currency is null when the sentence didn't name one, and may be a code the
+ *   app can't convert (the client checks). A null result means the sentence couldn't be understood at all - the caller
  *   should ask the user to rephrase or fill out the form manually.
  */
 async function parseExpenseText(text, members, currentUserId, options = {}) {
@@ -127,7 +140,7 @@ async function parseExpenseText(text, members, currentUserId, options = {}) {
     });
 
     const parsed = extractJson(response && response.text);
-    return sanitizeResult(parsed, members) || heuristicParse(text);
+    return sanitizeResult(parsed, members, text) || heuristicParse(text);
   } catch (err) {
     console.error("Cohere expense parsing failed, falling back to a plain-text guess:", err.message);
     return heuristicParse(text);

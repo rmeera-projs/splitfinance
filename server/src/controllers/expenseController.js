@@ -7,7 +7,8 @@ const { assertGroupMembers } = require("../utils/assertGroupMembers");
 const { categorizeExpense, FALLBACK_CATEGORY, CATEGORIES } = require("../services/categorizationService");
 const { parseExpenseText } = require("../services/expenseParsingService");
 const { emitGroupActivity } = require("../services/realtimeService");
-const { id, requiredText, amountInCents } = require("../utils/validators");
+const { id, requiredText, amountInCents, MAX_AMOUNT_CENTS } = require("../utils/validators");
+const { FOREIGN_CURRENCIES } = require("../utils/currencies");
 
 // Every amount on the wire is integer cents, never dollars - $10.23 is
 // 1023 (see src/utils/money.js). Rejecting non-integers at the schema is
@@ -29,10 +30,39 @@ const splits = () =>
     .array(splitSchema, { error: "Splits must be a list" })
     .min(1, "An expense must be split between at least one person");
 
+// What was paid, when it wasn't dollars. `amount` and the splits are still
+// dollars and are still what every balance uses; this is kept alongside so
+// people can see the figure on the receipt, and so an edit can reuse the rate.
+const original = () =>
+  z
+    .object(
+      {
+        amount: amountInCents(),
+        currency: z.enum(FOREIGN_CURRENCIES, { error: "Choose one of the listed currencies" }),
+        rateMicros: z
+          .number({ error: "Exchange rate must be a number" })
+          .int("Exchange rate must be a whole number of millionths")
+          .positive("Exchange rate must be greater than zero")
+          .max(MAX_AMOUNT_CENTS, "Exchange rate is too large"),
+      },
+      { error: "Original amount must include an amount, a currency and a rate" }
+    )
+    .nullish();
+
+// Always sets all three, so changing an expense back to dollars (or saving
+// it from a client that doesn't know about currencies) clears what no longer
+// matches the amount.
+const originalColumns = (value) => ({
+  originalAmount: value?.amount ?? null,
+  originalCurrency: value?.currency ?? null,
+  exchangeRateMicros: value?.rateMicros ?? null,
+});
+
 const createExpenseSchema = z.object({
   groupId: id("Group"),
   paidBy: id("Payer"),
   amount: amountInCents(),
+  original: original(),
   description: requiredText("Description"),
   date: expenseDate(),
   splits: splits(),
@@ -43,6 +73,7 @@ const createExpenseSchema = z.object({
 const updateExpenseSchema = z.object({
   paidBy: id("Payer"),
   amount: amountInCents(),
+  original: original(),
   description: requiredText("Description"),
   date: expenseDate(),
   splits: splits(),
@@ -104,6 +135,7 @@ async function createExpense(req, res, next) {
         groupId: data.groupId,
         paidBy: data.paidBy,
         amount: data.amount,
+        ...originalColumns(data.original),
         description: data.description,
         category,
         date: data.date ? new Date(data.date) : undefined,
@@ -168,6 +200,7 @@ async function updateExpense(req, res, next) {
       data: {
         paidBy: data.paidBy,
         amount: data.amount,
+        ...originalColumns(data.original),
         description: data.description,
         category,
         date: data.date ? new Date(data.date) : undefined,
@@ -248,7 +281,7 @@ async function listCategories(req, res) {
 }
 
 // Parses a free-text sentence ("Dinner $60, I paid, split with Bob and
-// Charlie") into a { description, amount, payerId, splitWithIds } suggestion
+// Charlie") into a { description, amount, currency, payerId, splitWithIds } suggestion
 // for the client to pre-fill its add-expense form with - this never creates
 // an expense itself, so a bad parse just means re-typing the sentence or
 // editing the pre-filled form, not a wrong charge silently going through.

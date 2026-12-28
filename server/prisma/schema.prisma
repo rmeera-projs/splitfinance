@@ -122,16 +122,26 @@ model GroupMember {
 }
 
 model Expense {
-  id          Int      @id @default(autoincrement())
-  groupId     Int      @map("group_id")
-  paidBy      Int      @map("paid_by")
+  id                 Int      @id @default(autoincrement())
+  groupId            Int      @map("group_id")
+  paidBy             Int      @map("paid_by")
   /// Integer cents, not dollars - $10.23 is stored as 1023. See
   /// src/utils/money.js for why money never touches a float here.
-  amount      Int
-  description String
-  category    String   @default("Other")
-  date        DateTime @default(now())
-  createdAt   DateTime @default(now()) @map("created_at")
+  /// Always US dollars, and the only figure balances are worked out from.
+  amount             Int
+  /// What was actually paid, when that wasn't dollars: cents of
+  /// originalCurrency, and the rate used, in millionths of a dollar per unit
+  /// (1 EUR = $1.069 is 1069000). A record of where `amount` came from -
+  /// never recalculated from, so a balance can't move with the market. All
+  /// three are null for a dollar expense (a CHECK constraint in the
+  /// migration keeps them together).
+  originalAmount     Int?     @map("original_amount")
+  originalCurrency   String?  @map("original_currency")
+  exchangeRateMicros Int?     @map("exchange_rate_micros")
+  description        String
+  category           String   @default("Other")
+  date               DateTime @default(now())
+  createdAt          DateTime @default(now()) @map("created_at")
 
   group  Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
   payer  User           @relation("ExpensePayer", fields: [paidBy], references: [id])
@@ -227,6 +237,20 @@ model Friendship {
   @@unique([userAId, userBId])
   @@index([userBId])
   @@map("friendships")
+}
+
+// The latest rate fetched for each currency (services/exchangeRateService.js).
+// One row per currency, overwritten in place: expenses store the rate they
+// used, so nothing ever needs an old one.
+model ExchangeRate {
+  currency   String   @id
+  /// Millionths of a US dollar per one unit - see Expense.exchangeRateMicros.
+  rateMicros Int      @map("rate_micros")
+  /// The day the rate is for, as YYYY-MM-DD. Only ever displayed.
+  rateDate   String   @map("rate_date")
+  fetchedAt  DateTime @map("fetched_at")
+
+  @@map("exchange_rates")
 }
 
 // A personal "add me as a friend" link. Same token handling as GroupInvite

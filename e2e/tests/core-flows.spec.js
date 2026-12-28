@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("fs");
-const { uniqueUser, signUp, createGroup, addExpense, openMembers, accountMenu, logOut, logIn } = require("./helpers");
+const { uniqueUser, signUp, createGroup, addExpense, fixedRate, openMembers, accountMenu, logOut, logIn } = require("./helpers");
 
 test("signup lands on the dashboard with the new account's name", async ({ page }) => {
   const user = await signUp(page);
@@ -631,8 +631,48 @@ test("on a phone the charts come after the expenses, on a desktop beside them", 
   expect(add.y).toBeLessThan(activity.y);
   expect(activity.y).toBeLessThan(insights.y);
 
+  // Nothing in the open form may push the page wider than the phone.
+  await page.getByRole("button", { name: "Or enter it manually" }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+
   await page.setViewportSize({ width: 1280, height: 800 });
   const [wideAdd, wideBalances, wideInsights] = await Promise.all(["Add expense", "Balances", "Insights"].map(box));
   expect(wideBalances.x).toBeGreaterThan(wideAdd.x);
   expect(wideInsights.x).toBe(wideBalances.x);
+});
+
+// The whole loop: what the form promises is what's saved, what the other
+// person sees, and what they owe - and it's still that after an edit.
+test("an expense in euros is saved in dollars and stays at its rate", async ({ page, browser }) => {
+  const other = uniqueUser("abroad");
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+  await signUp(otherPage, other);
+
+  await signUp(page);
+  await fixedRate(page, "EUR", 1069000);
+  const groupName = `Euros ${Date.now()}`;
+  await createGroup(page, groupName, [other.username]);
+  await addExpense(page, "Tapas", "60", "EUR");
+
+  await otherPage.goto("/");
+  await otherPage.getByRole("link", { name: new RegExp(groupName) }).click();
+  const row = otherPage.getByRole("listitem").filter({ hasText: "Tapas" });
+  await expect(row.getByText("$64.14")).toBeVisible();
+  await expect(row.getByText("€60.00")).toBeVisible();
+  await expect(otherPage.getByText(/\$32\.07/).first()).toBeVisible();
+
+  // The market moves; the expense doesn't.
+  await page.unroute("**/api/rates");
+  await fixedRate(page, "EUR", 1200000);
+  await page.reload();
+  const mine = page.getByRole("listitem").filter({ hasText: "Tapas" });
+  await mine.getByRole("button", { name: "Options for Tapas" }).click();
+  await mine.getByRole("button", { name: "Edit" }).click();
+  await page.getByPlaceholder("Description").last().fill("Tapas and wine");
+  await page.getByRole("button", { name: "Save" }).click();
+  const saved = page.getByRole("listitem").filter({ hasText: "Tapas and wine" });
+  await expect(saved.getByText("$64.14")).toBeVisible();
+
+  await otherContext.close();
 });

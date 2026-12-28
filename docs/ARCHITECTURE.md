@@ -11,8 +11,8 @@ splitfinance/
 ├── .github/workflows/     CI: test on every PR, deploy to AWS on merge
 
 ## API Surface
-40 REST endpoints across 10 resources (auth, users, groups, expenses,
-settlements, insights, admin, assistant, invites, friends) - see `server/src/routes/`.
+41 REST endpoints across 11 resources (auth, users, groups, expenses,
+settlements, insights, admin, assistant, invites, friends, rates) - see `server/src/routes/`.
 
 ## Tech Stack
 | Layer | Choice |
@@ -22,6 +22,7 @@ settlements, insights, admin, assistant, invites, friends) - see `server/src/rou
 | Database | PostgreSQL |
 | Auth | JWT in an HttpOnly, SameSite=Lax cookie; bcrypt |
 | Email | Resend (password reset links) |
+| Exchange rates | Frankfurter (free, no key; the last rates are kept in Postgres) |
 | Real-time | Socket.IO (live group activity notices) |
 | AI | Cohere (expense auto-categorization, natural-language entry, receipt vision, tool-calling assistant) |
 | Testing | Jest + Supertest (backend), Vitest + React Testing Library (frontend) |
@@ -169,6 +170,31 @@ component and one [aggregation utility](../client/src/utils/insights.js):
   just the ones with an expense so far - a member added after the fact would
   otherwise be silently missing until they actually paid for something
 
+
+## 💱 Other Currencies
+
+An expense can be entered in EUR, GBP, CAD, AUD, CHF, MXN or INR. It's
+converted to dollars **once, when it's saved**, and never again: balances that
+followed the market would change what people owe every day and could unsettle
+a settled group. `expenses.amount` and every split stay dollars, so nothing
+that works out balances knows other currencies exist. The original amount,
+currency and rate sit in three columns beside it, for display and so an edit
+can reuse the rate.
+
+- **The conversion runs in the browser**, like equal splits do, so the dollar
+  figure in the form is exactly the one that's saved. The API still insists
+  the splits add up to it. An exact split typed in euros is shared out of the
+  dollar total by largest remainder (`allocate`), which always lands on it
+- **The rate can be overruled** with the dollar figure a bank actually charged
+- **Rates** come from `GET /api/rates`, which fetches from
+  [Frankfurter](https://frankfurter.dev) at most every 12 hours and saves the
+  answer. If it's down, the last saved rates are used with their date showing;
+  if there are none, the form asks for the dollar amount. It's only ever sent
+  a fixed list of currency codes
+- **An unsupported currency is refused, not guessed.** The sentence parser and
+  the receipt reader say which currency they saw, so ¥5000 gets a message
+  rather than becoming $5000. Yen isn't supported because every amount in the
+  app has two decimal places
 
 ## 🔌 Live Updates with WebSockets
 

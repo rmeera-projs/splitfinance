@@ -55,6 +55,7 @@ flowchart LR
     A --> CO["Cohere<br/>categorisation · NL parsing<br/>receipt vision · assistant"]
     A -->|security logs| CW["CloudWatch Logs"]
     A --> RE["Resend<br/>password-reset email"]
+    A --> FX["Frankfurter<br/>exchange rates"]
     SSM["SSM Parameter Store<br/>secrets fetched at boot"] -.-> EC2
     GH["GitHub Actions<br/>test · lint · deploy via OIDC"] -.-> EC2
 ```
@@ -105,6 +106,9 @@ matching section below.
 - **Expenses** — log, edit, or delete expenses (editor-only), with 3 ways to split
   a bill: equally, by percentage, or by exact amount, and a "Split between"
   checkbox list to include/exclude specific members regardless of split type
+- **Other Currencies** — enter an expense in euros, pounds, pesos and more; it's
+  converted to dollars once, at that day's rate or whatever your bank charged,
+  and keeps the original amount alongside
 - **Auto-Categorization** — expenses are automatically tagged with one of 9 fixed
   categories using Cohere's Chat API
 - **Natural-Language Expense Entry** — type something like "Dinner $60, I
@@ -316,7 +320,7 @@ use it.
 
 ## 🧪 Testing
 
-859 tests across three layers - a fast mocked layer for logic, a real-database
+926 tests across three layers - a fast mocked layer for logic, a real-database
 layer for everything mocks structurally can't prove, and a browser layer for
 the flows a user actually performs. What each layer catches (with examples) and
 full setup instructions for integration/e2e are in
@@ -324,14 +328,14 @@ full setup instructions for integration/e2e are in
 
 | Layer | Count | What's real | Line coverage |
 |---|---|---|---|
-| Unit | 717 (381 backend, 336 frontend) | the Express app, React components | 91.3% backend, 92.0% frontend |
-| Integration | 116 | Postgres, Prisma, migrations, the whole request path | 70.3% |
-| End-to-end | 26 | everything — real browser, real API, real database | — |
+| Unit | 778 (415 backend, 363 frontend) | the Express app, React components | 91.6% backend, 93.1% frontend |
+| Integration | 121 | Postgres, Prisma, migrations, the whole request path | 72.3% |
+| End-to-end | 27 | everything — real browser, real API, real database | — |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
-cd server && npm test        # 381 (Jest + Supertest, Prisma mocked)
-cd client && npm test        # 336 (Vitest + React Testing Library)
+cd server && npm test        # 415 (Jest + Supertest, Prisma mocked)
+cd client && npm test        # 363 (Vitest + React Testing Library)
 npm run test:coverage        # either project, with a coverage report
 ```
 
@@ -387,9 +391,10 @@ Nothing queued right now - see Later below.
   same ground for now
 - [ ] Recurring expenses (rent, subscriptions)
 - [ ] Email notifications on new expenses
-- [ ] Multi-currency support - right now every amount is an unlabeled
-  number (implicitly one currency); real trips/roommate groups often mix
-  currencies
+- [ ] Groups that run in another currency - an expense can be entered in
+  another one, but every balance is in dollars. A flat share in euros would
+  need totals kept per currency, since they can't be added together
+- [ ] Yen and other currencies without two decimal places
 
 ### Shipped
 See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full history, newest first.

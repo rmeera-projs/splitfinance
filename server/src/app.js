@@ -13,6 +13,7 @@ const adminRoutes = require("./routes/adminRoutes");
 const assistantRoutes = require("./routes/assistantRoutes");
 const inviteRoutes = require("./routes/inviteRoutes");
 const friendRoutes = require("./routes/friendRoutes");
+const rateRoutes = require("./routes/rateRoutes");
 const { errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
@@ -61,6 +62,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/assistant", assistantRoutes);
 app.use("/api/invites", inviteRoutes);
 app.use("/api/friends", friendRoutes);
+app.use("/api/rates", rateRoutes);
 
 app.use(errorHandler);
 

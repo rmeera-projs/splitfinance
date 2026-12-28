@@ -59,6 +59,7 @@ async function resetDatabase() {
   await prisma.passwordResetToken.deleteMany();
   await prisma.emailVerificationToken.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.exchangeRate.deleteMany();
 }
 
 beforeEach(async () => {

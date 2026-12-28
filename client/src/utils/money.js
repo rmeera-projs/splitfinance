@@ -25,7 +25,8 @@ export function parseAmountToCents(input) {
 }
 
 // Cents to a plain decimal string: 1023 -> "10.23". No currency symbol -
-// the app is single-currency for now, and callers add their own "$".
+// callers add their own "$", or use formatMoney (currencies.js) for an amount
+// that may not be dollars.
 export function formatCents(cents) {
   const negative = cents < 0;
   const abs = Math.abs(Math.trunc(cents));

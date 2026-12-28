@@ -12,7 +12,7 @@ describe("extractReceipt", () => {
   test("converts the model's dollar total to integer cents", async () => {
     const client = clientReturning('{"merchant": "Olive Garden", "total": 60.5}');
 
-    expect(await extractReceipt(IMAGE, "image/jpeg", { client })).toEqual({ merchant: "Olive Garden", total: 6050, items: [] });
+    expect(await extractReceipt(IMAGE, "image/jpeg", { client })).toEqual({ merchant: "Olive Garden", total: 6050, currency: null, items: [] });
   });
 
   test("sends the image as a data URI with the mime type detected from its bytes", async () => {
@@ -27,9 +27,18 @@ describe("extractReceipt", () => {
     });
   });
 
+  test("passes on the receipt's currency, ignoring anything that isn't a code", async () => {
+    const read = async (currency) =>
+      (await extractReceipt(IMAGE, "image/jpeg", { client: clientReturning(JSON.stringify({ total: 10, currency })) })).currency;
+
+    expect(await read("eur")).toBe("EUR");
+    expect(await read("€")).toBeNull();
+    expect(await read(5)).toBeNull();
+  });
+
   test("tolerates a markdown fence around the JSON", async () => {
     const client = clientReturning('```json\n{"merchant": "Cafe", "total": 4}\n```');
-    expect(await extractReceipt(IMAGE, "image/jpeg", { client })).toEqual({ merchant: "Cafe", total: 400, items: [] });
+    expect(await extractReceipt(IMAGE, "image/jpeg", { client })).toEqual({ merchant: "Cafe", total: 400, currency: null, items: [] });
   });
 
   test.each([
@@ -44,7 +53,7 @@ describe("extractReceipt", () => {
 
   test("keeps the total when the merchant is unreadable", async () => {
     const client = clientReturning('{"merchant": "  ", "total": 12}');
-    expect(await extractReceipt(IMAGE, "image/jpeg", { client })).toEqual({ merchant: null, total: 1200, items: [] });
+    expect(await extractReceipt(IMAGE, "image/jpeg", { client })).toEqual({ merchant: null, total: 1200, currency: null, items: [] });
   });
 
   test("returns null rather than throwing when the API call fails", async () => {

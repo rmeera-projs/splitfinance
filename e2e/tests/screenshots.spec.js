@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const path = require("path");
-const { signUp, createGroup, addExpense, logIn } = require("./helpers");
+const { signUp, createGroup, addExpense, fixedRate, logIn } = require("./helpers");
 
 // Generates the screenshots embedded at the top of the README, by driving
 // the real app rather than mocking up a picture of it - so what a reader
@@ -54,14 +54,15 @@ test("capture dashboard, balances and group views", async ({ page, browser }) =>
 
   const expenses = [
     ["Airbnb - 4 nights", "820", "Travel"],
-    ["Tapas at Quimet", "64.50", "Food & Drink"],
+    ["Tapas at Quimet", "60", "Food & Drink", "EUR"], // $64.50 at the rate below
     ["Sagrada Familia tickets", "52", "Entertainment"],
     ["Airport taxi", "38.40", "Transportation"],
   ];
   // Categories are set by hand: this stack has no Cohere key, so everything
   // would otherwise be "Other", which isn't what a real group looks like.
-  for (const [description, amount, category] of expenses) {
-    await addExpense(page, description, amount);
+  await fixedRate(page, "EUR", 1075000);
+  for (const [description, amount, category, currency = "USD"] of expenses) {
+    await addExpense(page, description, amount, currency);
     const row = page.getByRole("listitem").filter({ hasText: description });
     await row.getByRole("button", { name: `Options for ${description}` }).click();
     await row.getByTitle("Change category").selectOption(category);

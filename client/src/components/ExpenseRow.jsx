@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import CategoryIcon from "./CategoryIcon";
 import { useDismiss } from "../hooks/useDismiss";
-import { formatCents } from "../utils/money";
+import { formatMoney } from "../utils/currencies";
 
 // The viewer's own calendar day, the same day the date filters use.
 function shortDate(value) {
@@ -49,7 +49,12 @@ export default function ExpenseRow({ expense, isMine, canEdit, categories, onEdi
           )}
         </p>
       </div>
-      <p className="font-semibold tabular-nums shrink-0">${formatCents(expense.amount)}</p>
+      <div className="text-right tabular-nums shrink-0">
+        <p className="font-semibold">{formatMoney(expense.amount)}</p>
+        {expense.originalCurrency && (
+          <p className="text-xs text-gray-500">{formatMoney(expense.originalAmount, expense.originalCurrency)}</p>
+        )}
+      </div>
 
       {(canCategorize || canEdit) && (
         <div className="relative shrink-0" ref={ref}>

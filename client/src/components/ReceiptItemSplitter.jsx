@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { formatCents } from "../utils/money";
+import { formatMoney } from "../utils/currencies";
 import { computeReceiptSplit } from "../utils/receiptSplit";
 
 // Lets the person adding an expense say who had which item on a scanned
@@ -11,7 +11,7 @@ import { computeReceiptSplit } from "../utils/receiptSplit";
 // than any guess, and the person then unticks who didn't have it. Applying the
 // split hands the amounts back to the add-expense form as an exact split - the
 // person still reviews it there and presses Add expense themselves.
-export default function ReceiptItemSplitter({ receipt, members, currentUserId, onApply, onCancel }) {
+export default function ReceiptItemSplitter({ receipt, members, currentUserId, currency, onApply, onCancel }) {
   const memberIds = useMemo(() => members.map((m) => m.id), [members]);
   const [assignments, setAssignments] = useState(() => receipt.items.map(() => memberIds));
 
@@ -50,7 +50,7 @@ export default function ReceiptItemSplitter({ receipt, members, currentUserId, o
           <li key={i} className="text-sm">
             <div className="flex justify-between">
               <span>{item.description}</span>
-              <span className="text-gray-700">${formatCents(item.amount)}</span>
+              <span className="text-gray-700">{formatMoney(item.amount, currency)}</span>
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
               {members.map((m) => (
@@ -72,19 +72,20 @@ export default function ReceiptItemSplitter({ receipt, members, currentUserId, o
       <div className="border-t pt-2 space-y-1 text-sm">
         <div className="flex justify-between text-gray-600">
           <span>Items</span>
-          <span>${formatCents(result.itemsCents)}</span>
+          <span>{formatMoney(result.itemsCents, currency)}</span>
         </div>
         {result.extrasCents !== 0 && (
           <div className="flex justify-between text-gray-600">
             <span>{result.extrasCents > 0 ? "Tax, tip & other" : "Discounts & adjustments"}</span>
             <span>
-              {result.extrasCents < 0 ? "-" : ""}${formatCents(Math.abs(result.extrasCents))}
+              {result.extrasCents < 0 ? "-" : ""}
+              {formatMoney(Math.abs(result.extrasCents), currency)}
             </span>
           </div>
         )}
         <div className="flex justify-between font-medium">
           <span>Receipt total</span>
-          <span>${formatCents(receipt.total)}</span>
+          <span>{formatMoney(receipt.total, currency)}</span>
         </div>
         {result.extrasCents !== 0 && (
           <p className="text-xs text-gray-500">
@@ -97,7 +98,7 @@ export default function ReceiptItemSplitter({ receipt, members, currentUserId, o
         {members.map((m) => (
           <li key={m.id} className="flex justify-between">
             <span>{labelFor(m)}</span>
-            <span className="font-medium">${formatCents(result.shares[m.id])}</span>
+            <span className="font-medium">{formatMoney(result.shares[m.id], currency)}</span>
           </li>
         ))}
       </ul>

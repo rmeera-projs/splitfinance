@@ -2,30 +2,30 @@
 
 See the main [README](../README.md) for the product overview.
 
-859 tests across three layers, deliberately rather than incidentally: a
+926 tests across three layers, deliberately rather than incidentally: a
 fast mocked layer for logic, a real-database layer for everything mocks
 structurally can't prove, and a browser layer for the flows a user actually
 performs.
 
 | Layer | Count | What's real | What's mocked |
 |---|---|---|---|
-| Unit | 717 (381 backend, 336 frontend) | the Express app, React components | Prisma, Cohere, Resend, the socket |
-| Integration | 116 | Postgres, Prisma, migrations, the whole request path | Cohere, Resend only |
-| End-to-end | 26 | everything — real browser, real API, real database | nothing |
+| Unit | 778 (415 backend, 363 frontend) | the Express app, React components | Prisma, Cohere, Resend, exchange rates, the socket |
+| Integration | 121 | Postgres, Prisma, migrations, the whole request path | Cohere, Resend, exchange rates only |
+| End-to-end | 27 | everything — real browser, real API, real database | exchange rates |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
-cd server && npm test        # 381 (Jest + Supertest, Prisma mocked)
-cd client && npm test        # 336 (Vitest + React Testing Library)
+cd server && npm test        # 415 (Jest + Supertest, Prisma mocked)
+cd client && npm test        # 363 (Vitest + React Testing Library)
 ```
 
 ### Coverage
 
 | Suite | Lines | Branches | Functions |
 |---|---|---|---|
-| Backend unit | 91.3% | 85.9% | 89.4% |
-| Frontend | 92.0% | 85.8% | 90.4% |
-| Backend integration | 70.3% | 40.8% | 60.6% |
+| Backend unit | 91.6% | 86.8% | 89.9% |
+| Frontend | 93.1% | 87.2% | 92.2% |
+| Backend integration | 72.3% | 42.7% | 64.2% |
 
 *As of December 2026.* Every CI run posts the current numbers to its summary
 page, with the five files that have the most uncovered lines. The full HTML

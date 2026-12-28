@@ -121,6 +121,35 @@ describe("POST /api/expenses", () => {
     expect(prisma.expense.create).not.toHaveBeenCalled();
   });
 
+  test("records what was paid in another currency next to the dollar amount", async () => {
+    prisma.groupMember.findUnique.mockResolvedValue({ groupId: 10, userId: USER_ID });
+    prisma.expense.create.mockResolvedValue({ id: 1 });
+
+    const original = { amount: 1871, currency: "EUR", rateMicros: 1069000 };
+    const res = await request(app).post("/api/expenses").set(AUTH).send({ ...validBody, original });
+
+    expect(res.status).toBe(201);
+    expect(prisma.expense.create.mock.calls[0][0].data).toMatchObject({
+      amount: 2000,
+      originalAmount: 1871,
+      originalCurrency: "EUR",
+      exchangeRateMicros: 1069000,
+    });
+  });
+
+  test.each([
+    ["dollars", { amount: 100, currency: "USD", rateMicros: 1000000 }],
+    ["an unsupported currency", { amount: 100, currency: "JPY", rateMicros: 6400 }],
+    ["no rate", { amount: 100, currency: "EUR" }],
+    ["a zero rate", { amount: 100, currency: "EUR", rateMicros: 0 }],
+    ["a fractional rate", { amount: 100, currency: "EUR", rateMicros: 1.069 }],
+    ["a zero amount", { amount: 0, currency: "EUR", rateMicros: 1069000 }],
+  ])("rejects an original amount with %s", async (_, original) => {
+    const res = await request(app).post("/api/expenses").set(AUTH).send({ ...validBody, original });
+    expect(res.status).toBe(400);
+    expect(prisma.expense.create).not.toHaveBeenCalled();
+  });
+
   test("rejects when splits don't sum to the total amount", async () => {
     prisma.groupMember.findUnique.mockResolvedValue({ groupId: 10, userId: USER_ID });
 

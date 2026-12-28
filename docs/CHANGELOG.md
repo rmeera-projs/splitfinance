@@ -3,6 +3,14 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] Expenses in other currencies - enter one in euros, pounds, Canadian or
+  Australian dollars, Swiss francs, pesos or rupees, see what it comes to in
+  dollars before saving, and swap in what your bank charged if it differs.
+  It's converted once and keeps its rate, so balances never move with the
+  market, and the original amount shows under the dollar one and in the CSV
+  export. The plain-English box and receipt scanner recognise currencies, and
+  say so when it's one the app can't convert instead of reading it as
+  dollars. Also stops the open add-expense form scrolling sideways on phones
 - [x] A calmer group page - it opens on an Expenses tab, with who's in the
   group, adding people and invite links on a Members tab beside it, so the
   sidebar fits on screen again. Search and filters sit behind a Filter

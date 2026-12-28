@@ -53,10 +53,12 @@ function toCsv(rows) {
 
 // One row per expense, with a column per member for their individual split
 // (blank when that member wasn't part of it) rather than folding the split
-// into a single ambiguous "amount" column.
+// into a single ambiguous "amount" column. Amounts are dollars; the last two
+// columns say what was paid when that was another currency, and come last so
+// adding them didn't move any column an existing spreadsheet refers to.
 export function buildExpensesCsv(group) {
   const members = group.members.map((m) => m.user);
-  const header = ["Date", "Description", "Category", "Total Amount", "Paid By", ...members.map((m) => m.name)];
+  const header = ["Date", "Description", "Category", "Total Amount", "Paid By", ...members.map((m) => m.name), "Original Amount", "Original Currency"];
 
   const rows = group.expenses.map((exp) => {
     const splitByUser = new Map(exp.splits.map((s) => [s.userId, s.amountOwed]));
@@ -67,6 +69,8 @@ export function buildExpensesCsv(group) {
       formatCents(exp.amount),
       exp.payer.name,
       ...members.map((m) => (splitByUser.has(m.id) ? formatCents(splitByUser.get(m.id)) : "")),
+      exp.originalCurrency ? formatCents(exp.originalAmount) : "",
+      exp.originalCurrency || "",
     ];
   });
 
