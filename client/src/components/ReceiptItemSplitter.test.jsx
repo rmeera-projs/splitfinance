@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, test, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,12 +17,22 @@ const receipt = {
   ],
 };
 
-function renderSplitter(props = {}) {
+// Holds the total, as the add-expense form does.
+function Harness({ startingTotal, ...props }) {
+  const [total, setTotal] = useState(startingTotal);
+  return <ReceiptItemSplitter {...props} total={total} onTotalChange={setTotal} />;
+}
+
+function renderSplitter({ startingTotal = "60.00", ...props } = {}) {
   const onApply = vi.fn();
   const onCancel = vi.fn();
+  const onEdit = vi.fn();
   render(
-    <ReceiptItemSplitter
+    <Harness
+      startingTotal={startingTotal}
       receipt={receipt}
+      title="Bistro"
+      onEdit={onEdit}
       members={[ME, BOB]}
       currentUserId={ME.id}
       onApply={onApply}
@@ -29,7 +40,7 @@ function renderSplitter(props = {}) {
       {...props}
     />
   );
-  return { onApply, onCancel };
+  return { onApply, onCancel, onEdit };
 }
 
 const owes = () => within(screen.getByRole("list", { name: "Each person owes" }));
@@ -63,12 +74,12 @@ describe("ReceiptItemSplitter", () => {
 
     expect(screen.getByText("Items").nextSibling).toHaveTextContent("$50.00");
     expect(screen.getByText("Tax, tip & other").nextSibling).toHaveTextContent("$10.00");
-    expect(screen.getByText("Receipt total").nextSibling).toHaveTextContent("$60.00");
+    expect(screen.getByLabelText(/Receipt total/)).toHaveValue("60.00");
     expect(screen.getByText(/in proportion to what each person ordered/i)).toBeInTheDocument();
   });
 
   test("labels a negative gap as a discount", () => {
-    renderSplitter({ receipt: { ...receipt, total: 4500 } });
+    renderSplitter({ startingTotal: "45" });
 
     expect(screen.getByText("Discounts & adjustments").nextSibling).toHaveTextContent("-$5.00");
   });
@@ -92,7 +103,65 @@ describe("ReceiptItemSplitter", () => {
     await user.click(screen.getByLabelText("Salad - You"));
     await user.click(screen.getByRole("button", { name: "Use this split" }));
 
-    expect(onApply).toHaveBeenCalledWith({ shares: { 1: 4800, 2: 1200 }, total: 6000, merchant: "Bistro" });
+    expect(onApply).toHaveBeenCalledWith({ 1: 4800, 2: 1200 });
+  });
+
+  async function retype(user, label, value) {
+    await user.clear(screen.getByLabelText(label));
+    await user.type(screen.getByLabelText(label), value);
+  }
+
+  test("a misread name, price and total can be corrected", async () => {
+    const user = userEvent.setup();
+    const { onApply, onEdit } = renderSplitter();
+    expect(onEdit).not.toHaveBeenCalled();
+
+    await retype(user, "Item 1 name", "Steak frites");
+    await retype(user, "Item 1 price", "45");
+    await retype(user, /Receipt total/, "66");
+    await user.click(screen.getByLabelText("Steak frites - Bob"));
+    await user.click(screen.getByLabelText("Salad - You"));
+    await user.click(screen.getByRole("button", { name: "Use this split" }));
+
+    // $45 and $10 of a $66 total: a fifth more each.
+    expect(onApply).toHaveBeenCalledWith({ 1: 5400, 2: 1200 });
+    expect(onEdit).toHaveBeenCalled();
+  });
+
+  test("a line that isn't an item can be removed, without disturbing the others", async () => {
+    const user = userEvent.setup();
+    const { onApply } = renderSplitter();
+    await user.click(screen.getByLabelText("Salad - You"));
+
+    await user.click(screen.getByRole("button", { name: "Remove Steak" }));
+
+    expect(screen.getByLabelText("Item 1 name")).toHaveValue("Salad");
+    expect(screen.getByLabelText("Salad - You")).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Use this split" }));
+    expect(onApply).toHaveBeenCalledWith({ 1: 0, 2: 6000 });
+  });
+
+  test("a missed item can be added, and needs a price", async () => {
+    const user = userEvent.setup();
+    const { onApply } = renderSplitter();
+
+    await user.click(screen.getByRole("button", { name: "+ Add an item" }));
+    expect(screen.getByLabelText("Item 3 name")).toHaveFocus();
+    expect(screen.getByText(/price for every item/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use this split" })).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Item 3 name"), "Wine");
+    await user.type(screen.getByLabelText("Item 3 price"), "10");
+    await user.click(screen.getByLabelText("Wine - Bob"));
+    await user.click(screen.getByRole("button", { name: "Use this split" }));
+
+    expect(onApply).toHaveBeenCalledWith({ 1: 3500, 2: 2500 });
+  });
+
+  test.each(["", "0", "12.345", "abc"])("a total of %j can't be used", async (value) => {
+    renderSplitter({ startingTotal: value });
+    expect(screen.getByText(/Enter the receipt total/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use this split" })).toBeDisabled();
   });
 
   test("cancel calls back without applying anything", async () => {

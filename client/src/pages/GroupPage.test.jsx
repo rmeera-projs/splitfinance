@@ -437,6 +437,39 @@ describe("GroupPage - splitting a scanned receipt by item", () => {
     );
   });
 
+  test("the receipt's total is the form's amount, whichever one is edited", async () => {
+    const user = userEvent.setup();
+    await scanReceipt(user);
+    await screen.findByTestId("receipt-splitter");
+    const total = screen.getByLabelText(/Receipt total/);
+
+    await user.clear(total);
+    await user.type(total, "66{Enter}");
+    expect(screen.getByPlaceholderText("Amount")).toHaveValue(66);
+    // Enter in the splitter doesn't submit the form around it.
+    expect(api.post).not.toHaveBeenCalledWith("/expenses", expect.anything());
+
+    await user.clear(screen.getByPlaceholderText("Amount"));
+    await user.type(screen.getByPlaceholderText("Amount"), "70");
+    expect(total).toHaveValue("70");
+  });
+
+  test("won't add the expense while item changes haven't been used", async () => {
+    const user = userEvent.setup();
+    await scanReceipt(user);
+    await screen.findByTestId("receipt-splitter");
+    await user.click(screen.getByRole("button", { name: "Remove Salad" }));
+
+    await user.click(screen.getByRole("button", { name: "Add expense" }));
+    expect(screen.getByText(/to use your item changes/)).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalledWith("/expenses", expect.anything());
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText(/to use your item changes/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/expenses", expect.objectContaining({ amount: 6000 })));
+  });
+
   test("cancelling closes the splitter and leaves the scanned total in the form", async () => {
     const user = userEvent.setup();
     await scanReceipt(user);

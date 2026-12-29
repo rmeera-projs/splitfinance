@@ -75,6 +75,8 @@ export default function GroupPage() {
   // The last scan that read individual line items, while the per-item
   // splitter is open. Null once applied, cancelled, or the expense is added.
   const [scannedReceipt, setScannedReceipt] = useState(null);
+  // Whether its items were changed but not applied yet.
+  const [receiptEdited, setReceiptEdited] = useState(false);
   // The manual description/amount/split fields, collapsed by default. Opened
   // by the toggle, and automatically whenever something pre-fills them.
   const [manualOpen, setManualOpen] = useState(false);
@@ -342,7 +344,9 @@ export default function GroupPage() {
       if (problem) setReceiptError(problem);
       // Line items are best-effort - a receipt that only yielded a total
       // just pre-fills the form as before, with no splitter to open.
-      setScannedReceipt(!problem && data.items?.length > 0 ? data : null);
+      // scanId so that even the same receipt scanned twice starts afresh.
+      setScannedReceipt(!problem && data.items?.length > 0 ? { ...data, scanId: Date.now() } : null);
+      setReceiptEdited(false);
       setManualOpen(true);
     } catch (err) {
       setScannedReceipt(null);
@@ -356,15 +360,15 @@ export default function GroupPage() {
   // person reviews (and can still adjust) it there and presses Add expense
   // themselves. Only people who owe something are ticked, since an exact
   // split ignores zero amounts anyway.
-  function handleApplyReceiptSplit({ shares, total, merchant }) {
-    if (merchant) setDescription(merchant);
-    changeAmount(centsToInputValue(total));
+  // The total needs no copying: the splitter edits this form's own amount.
+  function handleApplyReceiptSplit(shares) {
     setSplitType("exact");
 
     const owing = Object.entries(shares).filter(([, cents]) => cents > 0);
     setSplitMembers(owing.map(([userId]) => Number(userId)));
     setSplitValues(Object.fromEntries(owing.map(([userId, cents]) => [userId, centsToInputValue(cents)])));
     setScannedReceipt(null);
+    setExpenseError("");
     setManualOpen(true);
   }
 
@@ -372,6 +376,10 @@ export default function GroupPage() {
     e.preventDefault();
     setExpenseError("");
     if (!description.trim() || !amount) return;
+    if (scannedReceipt && receiptEdited) {
+      setExpenseError('Press "Use this split" to use your item changes, or Cancel above them to split another way');
+      return;
+    }
 
     const { error, total, original } = resolveTotal({ amount, currency, dollars, rateMicros: rate?.rateMicros });
     if (error) {
@@ -809,13 +817,20 @@ export default function GroupPage() {
                   <ReceiptItemSplitter
                     // A fresh scan must start a fresh assignment, not inherit the
                     // previous receipt's ticks.
-                    key={JSON.stringify(scannedReceipt.items)}
+                    key={scannedReceipt.scanId}
                     receipt={scannedReceipt}
+                    title={description}
+                    total={amount}
+                    onTotalChange={changeAmount}
+                    onEdit={() => setReceiptEdited(true)}
                     members={group.members.map((m) => m.user)}
                     currentUserId={user.id}
                     currency={currency}
                     onApply={handleApplyReceiptSplit}
-                    onCancel={() => setScannedReceipt(null)}
+                    onCancel={() => {
+                      setScannedReceipt(null);
+                      setExpenseError("");
+                    }}
                   />
                 )}
               </div>

@@ -676,3 +676,60 @@ test("an expense in euros is saved in Canadian dollars and stays at its rate", a
 
   await otherContext.close();
 });
+
+// The scan itself needs the paid AI service, so its answer is faked here;
+// correcting it and saving the result are real.
+test("a badly scanned receipt can be corrected before it's added", async ({ page, browser }) => {
+  const other = uniqueUser("diner");
+  const otherContext = await browser.newContext();
+  await signUp(await otherContext.newPage(), other);
+  await otherContext.close();
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signUp(page);
+  await createGroup(page, `Receipts ${Date.now()}`, [other.username]);
+  await page.route("**/api/expenses/receipt", (route) =>
+    route.fulfill({
+      headers: {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+      },
+      json: {
+        merchant: "Bistro",
+        total: 6600,
+        currency: null,
+        items: [
+          { description: "Steak", amount: 400 },
+          { description: "Table 12", amount: 1200 },
+        ],
+      },
+    })
+  );
+  await page.getByLabel("Scan a receipt").setInputFiles({
+    name: "receipt.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("not read by anything"),
+  });
+
+  await page.getByLabel("Item 1 price").fill("40");
+  await page.getByRole("button", { name: "Remove Table 12" }).click();
+  await page.getByRole("button", { name: "+ Add an item" }).click();
+  await page.getByLabel("Item 2 name").fill("Salad");
+  await page.getByLabel("Item 2 price").fill("10");
+  await page.getByLabel(/Receipt total/).fill("60");
+  await page.getByLabel(`Steak - ${other.name}`).uncheck();
+  await page.getByLabel("Salad - You").uncheck();
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(sideways).toBeLessThanOrEqual(0);
+  if (process.env.RECEIPT_SHOT) {
+    await page.getByTestId("receipt-splitter").screenshot({ path: process.env.RECEIPT_SHOT, animations: "disabled" });
+  }
+
+  await page.getByRole("button", { name: "Use this split" }).click();
+  await page.getByRole("button", { name: "Add expense" }).click();
+
+  const row = page.getByRole("listitem").filter({ hasText: "Bistro" });
+  await expect(row.getByText("$60.00")).toBeVisible();
+  // Their $10 salad, plus a fifth of the $10 tax and tip.
+  await expect(page.getByText(/\$12\.00/).first()).toBeVisible();
+});

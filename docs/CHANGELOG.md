@@ -3,6 +3,10 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] Fix a scanned receipt before using it - item names, prices and the total
+  can be corrected, wrong lines removed and missed ones added, with what each
+  person owes updating as you type. The form won't add the expense while item
+  changes are waiting to be used
 - [x] "Split by everyone" includes whoever paid - the plain-English box could
   leave the payer out, so the others covered their share
 - [x] Canadian dollars by default - balances and splits are in CAD, new
