@@ -1112,6 +1112,8 @@ export default function GroupPage() {
                     key={exp.id}
                     index={i}
                     expense={exp}
+                    members={group.members.map((m) => m.user)}
+                    currentUserId={user.id}
                     isMine={exp.payer.id === user.id}
                     canEdit={exp.payer.id === user.id && !group.isFinalized}
                     categories={categories}

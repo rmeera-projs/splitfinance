@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ExpenseRow from "./ExpenseRow";
 
@@ -10,13 +10,24 @@ const EXPENSE = {
   category: "Food & Drink",
   date: new Date(2026, 11, 24, 12).toISOString(),
   payer: { id: 2, name: "Bob" },
+  splits: [
+    { userId: 1, amountOwed: 2150 },
+    { userId: 2, amountOwed: 3300 },
+    { userId: 9, amountOwed: 1000 },
+    { userId: 3, amountOwed: 0 },
+  ],
 };
+const MEMBERS = [
+  { id: 1, name: "Alice" },
+  { id: 2, name: "Bob" },
+  { id: 3, name: "Carol" },
+];
 
 function renderRow(props = {}) {
   const handlers = { onEdit: vi.fn(), onDelete: vi.fn(), onCategoryChange: vi.fn() };
   render(
     <ul>
-      <ExpenseRow expense={EXPENSE} isMine={false} canEdit={false} categories={["Food & Drink", "Other"]} {...handlers} {...props} />
+      <ExpenseRow expense={EXPENSE} members={MEMBERS} currentUserId={1} isMine={false} canEdit={false} categories={["Food & Drink", "Other"]} {...handlers} {...props} />
     </ul>
   );
   return handlers;
@@ -32,6 +43,32 @@ describe("ExpenseRow", () => {
     expect(row).toHaveTextContent("Bob paid");
     expect(row).toHaveTextContent(/Dec\D*24|24\D*Dec/);
     expect(row).toHaveTextContent("$64.50");
+  });
+
+  test("clicking it shows each person's share, and clicking again hides it", async () => {
+    const user = userEvent.setup();
+    renderRow();
+    const row = screen.getByRole("button", { name: /Tapas.*\$64\.50/ });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(row);
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Split between 3 people")).toBeInTheDocument();
+    const shares = within(screen.getByRole("list", { name: "How Tapas is split" })).getAllByRole("listitem");
+    expect(shares).toHaveLength(3); // not Carol, who had none of it
+    expect(shares[0]).toHaveTextContent(/You\$21\.50/);
+    expect(shares[1]).toHaveTextContent(/Bobpaid\$33\.00/);
+    expect(shares[2]).toHaveTextContent(/Former member\$10\.00/);
+
+    await user.click(row);
+    expect(screen.queryByText(/Split between/)).not.toBeInTheDocument();
+  });
+
+  test("its options menu doesn't open the split", async () => {
+    const user = userEvent.setup();
+    renderRow({ canEdit: true });
+    await user.click(options());
+    expect(screen.queryByText(/Split between/)).not.toBeInTheDocument();
   });
 
   test("says You when it's yours", () => {

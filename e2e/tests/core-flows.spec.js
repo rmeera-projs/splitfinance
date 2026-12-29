@@ -730,6 +730,12 @@ test("a badly scanned receipt can be corrected before it's added", async ({ page
 
   const row = page.getByRole("listitem").filter({ hasText: "Bistro" });
   await expect(row.getByText("$60.00")).toBeVisible();
+  await row.getByRole("button", { name: /Bistro.*\$60\.00/ }).click();
+  const shares = page.getByRole("list", { name: "How Bistro is split" });
+  await expect(shares.getByRole("listitem").filter({ hasText: "You" })).toContainText("$48.00");
+  await expect(shares.getByRole("listitem").filter({ hasText: other.name })).toContainText("$12.00");
+  if (process.env.SHARES_SHOT) await page.screenshot({ path: process.env.SHARES_SHOT, animations: "disabled", fullPage: true });
+
   // Their $10 salad, plus a fifth of the $10 tax and tip.
   await expect(page.getByText(/\$12\.00/).first()).toBeVisible();
 });

@@ -107,8 +107,13 @@ Cohere vision model and gets back the merchant, the total and the line items:
   written to disk or the database**. A receipt can carry a card's last digits
   and a name, and the output is a few fields, so keeping it would only create
   something to leak
-- **Line items are best-effort** - unusable ones (zero, negative,
-  non-numeric, or costing more than the whole bill) are dropped and the count
+- **The model copies, the code decides** - it transcribes every priced line
+  down to the total, and plain code picks out the items. A discount printed
+  under an item comes off that item, so whoever had it benefits; one after the
+  subtotal, or a return, is shared through the rest of the bill. Asking the
+  model to leave lines out or do the subtraction was unreliable
+- **Line items are best-effort** - unusable ones (zero, non-numeric, or
+  costing more than the bill did before discounts) are dropped and the count
   capped; a receipt with unreadable lines still yields a usable total
 - **The per-item splitter is exact to the cent** -
   [`receiptSplit.js`](../client/src/utils/receiptSplit.js) splits each item among

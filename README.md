@@ -320,7 +320,7 @@ use it.
 
 ## 🧪 Testing
 
-957 tests across three layers - a fast mocked layer for logic, a real-database
+965 tests across three layers - a fast mocked layer for logic, a real-database
 layer for everything mocks structurally can't prove, and a browser layer for
 the flows a user actually performs. What each layer catches (with examples) and
 full setup instructions for integration/e2e are in
@@ -328,14 +328,14 @@ full setup instructions for integration/e2e are in
 
 | Layer | Count | What's real | Line coverage |
 |---|---|---|---|
-| Unit | 807 (434 backend, 373 frontend) | the Express app, React components | 91.6% backend, 93.3% frontend |
+| Unit | 815 (439 backend, 376 frontend) | the Express app, React components | 91.7% backend, 93.3% frontend |
 | Integration | 122 | Postgres, Prisma, migrations, the whole request path | 72.3% |
 | End-to-end | 28 | everything — real browser, real API, real database | — |
 
 ```bash
 # Unit - fast, no Docker, no network. Runs on every save.
-cd server && npm test        # 434 (Jest + Supertest, Prisma mocked)
-cd client && npm test        # 373 (Vitest + React Testing Library)
+cd server && npm test        # 439 (Jest + Supertest, Prisma mocked)
+cd client && npm test        # 376 (Vitest + React Testing Library)
 npm run test:coverage        # either project, with a coverage report
 ```
 

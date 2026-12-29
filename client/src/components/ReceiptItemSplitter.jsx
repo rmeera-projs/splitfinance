@@ -38,6 +38,8 @@ export default function ReceiptItemSplitter({
       description: item.description,
       price: centsToInputValue(item.amount),
       people: memberIds,
+      // Explains a price that doesn't match the paper, until it's edited.
+      discount: item.discount,
     }))
   );
   const nextId = useRef(receipt.items.length);
@@ -129,7 +131,7 @@ export default function ReceiptItemSplitter({
                   inputMode="decimal"
                   placeholder="0.00"
                   value={item.price}
-                  onChange={(e) => changeItem(item.id, { price: e.target.value })}
+                  onChange={(e) => changeItem(item.id, { price: e.target.value, discount: null })}
                 />
                 <button
                   type="button"
@@ -140,6 +142,9 @@ export default function ReceiptItemSplitter({
                   <X size={16} aria-hidden="true" />
                 </button>
               </div>
+              {item.discount > 0 && (
+                <p className="text-xs text-gray-500 mt-0.5">After {formatMoney(item.discount, currency)} off</p>
+              )}
               <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
                 {members.map((m) => (
                   <label key={m.id} className="flex items-center gap-1 text-xs text-gray-600">

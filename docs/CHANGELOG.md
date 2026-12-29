@@ -3,6 +3,12 @@
 Everything shipped so far, newest first. See the main [README](../README.md)
 for what's next.
 
+- [x] See how an expense is split - click one in a group's list to show who
+  it was split between and each person's share
+- [x] Receipt scanning understands discounts - money off an item now comes off
+  that item, instead of being shared by everyone or read as something bought,
+  and a big discount no longer makes the dearest item vanish. The splitter
+  says how much was taken off
 - [x] Fix a scanned receipt before using it - item names, prices and the total
   can be corrected, wrong lines removed and missed ones added, with what each
   person owes updating as you type. The form won't add the expense while item

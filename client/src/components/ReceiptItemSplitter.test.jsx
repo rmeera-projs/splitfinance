@@ -128,6 +128,15 @@ describe("ReceiptItemSplitter", () => {
     expect(onEdit).toHaveBeenCalled();
   });
 
+  test("says when a price already has a discount taken off, until it's changed", async () => {
+    const user = userEvent.setup();
+    renderSplitter({ receipt: { items: [{ description: "Steak", amount: 4000, discount: 500 }] } });
+    expect(screen.getByText("After $5.00 off")).toBeInTheDocument();
+
+    await retype(user, "Item 1 price", "45");
+    expect(screen.queryByText(/off$/)).not.toBeInTheDocument();
+  });
+
   test("a line that isn't an item can be removed, without disturbing the others", async () => {
     const user = userEvent.setup();
     const { onApply } = renderSplitter();
